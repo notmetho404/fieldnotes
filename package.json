@@ -1,0 +1,22 @@
+{
+  "name": "fieldnotes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FIELDNOTES - 세계관·캐릭터·아이디어 기록 앱",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "preview": "node scripts/preview-server.js",
+    "fonts": "node scripts/copy-fonts.js",
+    "icons": "tauri icon app-icon.png",
+    "test": "node scripts/test-core.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/manrope": "^5.3.1",
+    "@fontsource-variable/noto-sans-kr": "^5.3.1",
+    "@fontsource-variable/noto-serif-kr": "^5.3.1",
+    "@fontsource/dm-mono": "^5.3.0",
+    "@tauri-apps/cli": "^2.13.0",
+    "jszip": "^3.10.2"
+  }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "fieldnotes"
+version = "0.1.0"
+description = "FIELDNOTES - 세계관·캐릭터·아이디어 기록 앱"
+edition = "2021"
+
+[lib]
+name = "fieldnotes_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-fs = "2"
+tauri-plugin-dialog = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

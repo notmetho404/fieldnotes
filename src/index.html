@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>FIELDNOTES</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-shell" id="shell" data-theme="deep" data-view="home">
+  <header class="app-header">
+    <div class="brand"><div class="brand-symbol" aria-hidden="true"></div><div class="brand-text"><b>FIELDNOTES.</b><small>PERSONAL ARCHIVE</small></div></div>
+    <nav class="app-nav" id="app-nav" aria-label="주 메뉴"></nav>
+    <div class="header-status"><i class="status-dot"></i><span class="status-text">LOCAL WORKSPACE</span><span>[ <span class="theme-name"></span> ]</span></div>
+  </header>
+  <main class="screens" id="screens">
+    <section class="screen screen-home" id="screen-home"></section>
+    <section class="screen screen-list" id="screen-list"></section>
+    <section class="screen screen-edit" id="screen-edit"></section>
+    <section class="screen screen-settings" id="screen-settings"></section>
+  </main>
+  <footer class="page-footer"><span>FIELDNOTES / PERSONAL CREATIVE WORKSPACE</span><span>[ <span class="theme-name"></span> ] &nbsp; ● &nbsp; <span id="footer-store">LOCAL INDEX</span></span></footer>
+  <nav class="mobile-nav" id="mobile-nav" aria-label="모바일 메뉴"></nav>
+  <div id="modal-root"></div>
+</div>
+<script src="vendor/jszip.min.js"></script>
+<script src="js/md.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
