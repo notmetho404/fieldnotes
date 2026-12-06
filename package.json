@@ -9,7 +9,8 @@
     "preview": "node scripts/preview-server.js",
     "fonts": "node scripts/copy-fonts.js",
     "icons": "tauri icon app-icon.png",
-    "test": "node scripts/test-core.mjs"
+    "test": "node scripts/test-core.mjs",
+    "tauri": "tauri"
   },
   "devDependencies": {
     "@fontsource-variable/manrope": "^5.3.1",
