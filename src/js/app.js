@@ -309,7 +309,7 @@
         <div class="setting-row"><div><strong>전체 데이터 백업</strong><p>모든 기록을 zip 파일 하나로 내보내기</p></div><button type="button" class="button" data-action="export">↓ 백업하기</button></div>
         <div class="setting-row"><div><strong>백업 파일 불러오기</strong><p>같은 기록은 더 최근에 수정한 쪽이 남아요. 지워지는 기록은 없어요.</p></div><button type="button" class="button" data-action="import">↑ 불러오기</button><input type="file" id="import-file" accept=".zip,application/zip" class="sr-only" tabindex="-1"></div>
         <div class="backup-info">LAST BACKUP / ${esc(lb)} · 삭제한 기록은 _trash 폴더에 남아 있어요${S.skipped.length ? ` · 읽지 못한 파일 ${S.skipped.length}개` : ''}</div></section>
-      <section class="settings-panel" id="sec-about"><span class="eyebrow">03 / ABOUT</span><h2>앱 정보</h2><p>FIELDNOTES 0.1.0 · 세계관, 캐릭터, 아이디어를 .md 파일로 보관하는 개인용 노트예요.</p><p>홈 배경 사진: Daniel Ramirez(하늘), Ivan Bandura(심해), Farzad Mohsenvand(우주) / Unsplash</p></section></div></div>`;
+      <section class="settings-panel" id="sec-about"><span class="eyebrow">03 / ABOUT</span><h2>앱 정보</h2><p>세계관, 캐릭터, 아이디어를 .md 파일로 보관하는 개인용 노트예요.</p><div class="setting-row"><div><strong>FIELDNOTES <span id="app-ver">${APP_VERSION}</span></strong><p>${env.isTauri && !env.isAndroid ? '새 버전이 있으면 앱 안에서 바로 설치하고 다시 시작해요' : env.isAndroid ? '새 버전이 있으면 다운로드 페이지를 열어요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요' : '앱으로 설치하면 업데이트를 확인할 수 있어요'}</p></div>${env.isTauri ? '<button type="button" class="button" data-action="check-update">↻ 업데이트 확인</button>' : ''}</div><p>홈 배경 사진: Daniel Ramirez(하늘), Ivan Bandura(심해), Farzad Mohsenvand(우주) / Unsplash</p></section></div></div>`;
   }
 
   // ---------- 동작 ----------
@@ -433,6 +433,33 @@
   window.addEventListener('beforeunload', () => { if (dirty) saveNow(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) saveNow(); });
 
+  const REPO = 'notmetho404/fieldnotes';
+  let APP_VERSION = '0.1.1';
+  const newer = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  async function checkUpdate() {
+    const T = window.__TAURI__;
+    try {
+      toast('업데이트를 확인하는 중…');
+      if (!env.isAndroid && T && T.updater) {
+        const u = await T.updater.check();
+        if (!u) { toast('이미 최신 버전이에요'); return; }
+        if (!(await confirmBox('새 버전이 있어요', `${u.version} 버전을 설치할까요? 기록은 그대로 남고, 설치가 끝나면 앱이 다시 시작돼요.`, '업데이트'))) return;
+        toast('내려받는 중이에요…');
+        await u.downloadAndInstall();
+        toast('설치했어요. 다시 시작할게요');
+        await T.process.relaunch();
+        return;
+      }
+      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) throw new Error('업데이트 정보를 가져오지 못했어요 (' + r.status + ')');
+      const rel = await r.json();
+      if (!newer(rel.tag_name, APP_VERSION)) { toast('이미 최신 버전이에요'); return; }
+      const apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
+      if (!(await confirmBox('새 버전이 있어요', `${rel.tag_name} 버전의 설치 파일을 내려받을까요? 받은 파일을 눌러 설치하면 기록은 그대로 남아요.`, '받으러 가기'))) return;
+      const url = apk ? apk.browser_download_url : rel.html_url;
+      if (T && T.opener) await T.opener.openUrl(url); else window.open(url, '_blank');
+    } catch (e) { toast('업데이트 확인에 실패했어요: ' + (e && e.message ? e.message : e)); }
+  }
   async function onAction(el, ev) {
     const d = el.dataset, a = d.action;
     switch (a) {
@@ -478,6 +505,7 @@
         break;
       }
       case 'goto-sec': { const el = document.getElementById(d.sec); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.querySelectorAll('#screen-settings .side-nav button').forEach((b) => b.classList.toggle('selected', b.dataset.sec === d.sec)); break; }
+      case 'check-update': await checkUpdate(); break;
       case 'set-theme': state.settings.theme = d.t; await saveSettings(); render(); break;
       case 'toggle-perworld': state.settings.perWorld = state.settings.perWorld === false; await saveSettings(); render(); break;
       case 'export': await exportBackup(); break;
@@ -489,6 +517,7 @@
   // ---------- 시작 ----------
   async function boot() {
     try {
+      try { if (window.__TAURI__ && window.__TAURI__.app) APP_VERSION = await window.__TAURI__.app.getVersion(); } catch (e) {}
       settingsIO = await FN.storage.settingsIO();
       Object.assign(state.settings, await settingsIO.load());
       let opened;
