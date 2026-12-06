@@ -295,20 +295,21 @@
     const opt = (t) => `<button type="button" class="theme-option${cur === t ? ' is-selected' : ''}" role="radio" aria-checked="${cur === t}" data-action="set-theme" data-t="${t}"><div class="theme-swatch swatch-${t}">${t.toUpperCase()} / 0${['sky', 'deep', 'space'].indexOf(t) + 1}</div><div class="option-title">${THEME_KO[t]} <i class="option-check"></i></div><div class="option-desc">${THEME_DESC[t]}</div></button>`;
     const kind = S.backend.kind;
     const lb = state.settings.lastBackup ? `${fmtYMD(state.settings.lastBackup)} ${fmtHM(new Date(state.settings.lastBackup))}` : '아직 없음';
-    $('#screen-settings').innerHTML = `<div class="workspace"><aside class="sidebar"><div><div class="eyebrow">PREFERENCES</div><div class="workspace-name"><span>개인 작업 공간</span></div></div><div><div class="eyebrow">SETTINGS</div><nav class="side-nav"><div class="selected"><span>◐ &nbsp; 화면 및 테마</span></div><div><span>▤ &nbsp; 데이터 관리</span></div><div><span>ⓘ &nbsp; 앱 정보</span></div></nav></div><div></div><div class="sidebar-bottom">FIELDNOTES<br>VERSION 0.1.0</div></aside>
+    $('#screen-settings').innerHTML = `<div class="workspace"><aside class="sidebar"><div><div class="eyebrow">PREFERENCES</div><div class="workspace-name"><span>개인 작업 공간</span></div></div><div><div class="eyebrow">SETTINGS</div><nav class="side-nav"><button type="button" class="selected" data-action="goto-sec" data-sec="sec-appearance"><span>◐ &nbsp; 화면 및 테마</span></button><button type="button" data-action="goto-sec" data-sec="sec-data"><span>▤ &nbsp; 데이터 관리</span></button><button type="button" data-action="goto-sec" data-sec="sec-about"><span>ⓘ &nbsp; 앱 정보</span></button></nav></div><div></div><div class="sidebar-bottom">FIELDNOTES<br>VERSION 0.1.0</div></aside>
       <div class="workspace-main"><div class="breadcrumb"><button type="button" data-nav="home">HOME</button><span>/</span><span>SETTINGS</span></div><div class="page-heading"><div><span class="eyebrow">04 / PREFERENCES</span><h1>설정</h1><p>나만의 기록 환경을 관리합니다.</p></div><span class="mono">[ LOCAL ]</span></div>
-      <section class="settings-panel"><span class="eyebrow">01 / APPEARANCE</span><h2>기본 테마</h2><p>홈 화면과 테마를 지정하지 않은 세계관에 쓰이는 분위기예요. 기록의 구조는 그대로 유지됩니다.</p><div class="theme-grid" role="radiogroup" aria-label="기본 테마">${['sky', 'deep', 'space'].map(opt).join('')}</div></section>
+      <section class="settings-panel" id="sec-appearance"><span class="eyebrow">01 / APPEARANCE</span><h2>기본 테마</h2><p>홈 화면과 테마를 지정하지 않은 세계관에 쓰이는 분위기예요. 기록의 구조는 그대로 유지됩니다.</p><div class="theme-grid" role="radiogroup" aria-label="기본 테마">${['sky', 'deep', 'space'].map(opt).join('')}</div></section>
       <section class="settings-panel"><span class="eyebrow">01-B / PER-WORLD THEME</span><h2>세계관별 테마</h2><p>세계관마다 다른 분위기를 지정할 수 있어요. 세계관을 열면 지정한 테마로 바뀌고, 지정하지 않은 세계관은 기본 테마를 써요.</p>
         <div class="setting-row"><div><strong>세계관별 테마 사용</strong><p>끄면 모든 세계관에 기본 테마를 써요</p></div><button type="button" class="button" role="switch" aria-checked="${per}" data-action="toggle-perworld">${per ? '켜짐' : '꺼짐'}</button></div>
         ${S.worlds.map((w) => `<div class="setting-row"><div><strong>${esc(w.title)}</strong><p>현재 지정: ${w.theme === 'default' ? '기본 테마 사용' : THEME_KO[w.theme]}</p></div><select class="select" data-world="${esc(w.id)}" aria-label="${esc(w.title)} 테마">${themeItems.map(([v, l]) => `<option value="${v}"${w.theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`).join('') || '<div class="setting-row"><p>아직 세계관이 없어요.</p></div>'}</section>
-      <section class="settings-panel"><span class="eyebrow">02 / DATA MANAGEMENT</span><h2>저장 위치와 백업</h2><p>기록은 세계관마다, 기록마다 .md 파일로 저장돼요. 메모장으로도 열어 볼 수 있어요.</p>
+      <section class="settings-panel" id="sec-data"><span class="eyebrow">02 / DATA MANAGEMENT</span><h2>저장 위치와 백업</h2><p>기록은 세계관마다, 기록마다 .md 파일로 저장돼요. 메모장으로도 열어 볼 수 있어요.</p>
         <div class="path-box">${kind === 'tauri' ? esc(S.backend.root) : '브라우저 저장소 (앱으로 설치하면 파일로 저장돼요)'}</div>
         ${state.note ? `<div class="warn-box">${esc(state.note)}</div>` : ''}
         ${env.isAndroid ? '<div class="warn-box">안드로이드에서는 앱 전용 저장 공간에 저장돼요. <b>앱을 삭제하면 기록도 함께 지워지니</b> 정기적으로 백업해 두세요.</div>' : ''}
         ${env.canPickFolder ? `<div class="setting-row"><div><strong>저장 폴더 바꾸기</strong><p>다른 폴더(예: 클라우드 동기화 폴더)에 저장하고 싶을 때</p></div><button type="button" class="button" data-action="pick-folder">폴더 선택</button></div>` : ''}
         <div class="setting-row"><div><strong>전체 데이터 백업</strong><p>모든 기록을 zip 파일 하나로 내보내기</p></div><button type="button" class="button" data-action="export">↓ 백업하기</button></div>
         <div class="setting-row"><div><strong>백업 파일 불러오기</strong><p>같은 기록은 더 최근에 수정한 쪽이 남아요. 지워지는 기록은 없어요.</p></div><button type="button" class="button" data-action="import">↑ 불러오기</button><input type="file" id="import-file" accept=".zip,application/zip" class="sr-only" tabindex="-1"></div>
-        <div class="backup-info">LAST BACKUP / ${esc(lb)} · 삭제한 기록은 _trash 폴더에 남아 있어요${S.skipped.length ? ` · 읽지 못한 파일 ${S.skipped.length}개` : ''}</div></section></div></div>`;
+        <div class="backup-info">LAST BACKUP / ${esc(lb)} · 삭제한 기록은 _trash 폴더에 남아 있어요${S.skipped.length ? ` · 읽지 못한 파일 ${S.skipped.length}개` : ''}</div></section>
+      <section class="settings-panel" id="sec-about"><span class="eyebrow">03 / ABOUT</span><h2>앱 정보</h2><p>FIELDNOTES 0.1.0 · 세계관, 캐릭터, 아이디어를 .md 파일로 보관하는 개인용 노트예요.</p><p>홈 배경 사진: Daniel Ramirez(하늘), Ivan Bandura(심해), Farzad Mohsenvand(우주) / Unsplash</p></section></div></div>`;
   }
 
   // ---------- 동작 ----------
@@ -476,6 +477,7 @@
         else if (k === 'del' && (await confirmBox('기록을 삭제할까요?', `‘${esc(r.title)}’이 _trash 폴더로 옮겨져요.`, '삭제', true))) { dirty = false; await S.removeRecord(r); state.recordId = null; toast('휴지통으로 옮겼어요'); await go('list'); }
         break;
       }
+      case 'goto-sec': { const el = document.getElementById(d.sec); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.querySelectorAll('#screen-settings .side-nav button').forEach((b) => b.classList.toggle('selected', b.dataset.sec === d.sec)); break; }
       case 'set-theme': state.settings.theme = d.t; await saveSettings(); render(); break;
       case 'toggle-perworld': state.settings.perWorld = state.settings.perWorld === false; await saveSettings(); render(); break;
       case 'export': await exportBackup(); break;
