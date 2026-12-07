@@ -10,22 +10,25 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="app-shell" id="shell" data-theme="deep" data-view="home">
-  <header class="app-header">
-    <div class="brand"><div class="brand-symbol" aria-hidden="true"></div><div class="brand-text"><b>FIELDNOTES.</b><small>PERSONAL ARCHIVE</small></div></div>
-    <nav class="app-nav" id="app-nav" aria-label="주 메뉴"></nav>
-    <div class="header-status"><i class="status-dot"></i><span class="status-text">LOCAL WORKSPACE</span><span>[ <span class="theme-name"></span> ]</span></div>
-  </header>
-  <main class="screens" id="screens">
-    <section class="screen screen-home" id="screen-home"></section>
-    <section class="screen screen-list" id="screen-list"></section>
-    <section class="screen screen-edit" id="screen-edit"></section>
-    <section class="screen screen-settings" id="screen-settings"></section>
+<div class="app-shell" id="shell" data-theme="deep" data-view="home" data-panel="glass">
+  <div class="wallpaper" aria-hidden="true"><div class="wall-decor"><div class="sky-decor"></div><div class="deep-decor"><i class="bubble" style="--x:6%;--y:14%;--s:24px"></i><i class="bubble" style="--x:9%;--y:22%;--s:9px"></i><i class="bubble" style="--x:91%;--y:12%;--s:35px"></i><i class="bubble" style="--x:94%;--y:19%;--s:14px"></i><i class="bubble" style="--x:86%;--y:7%;--s:8px"></i><i class="bubble" style="--x:5%;--y:76%;--s:15px"></i><i class="bubble" style="--x:95%;--y:72%;--s:29px"></i><i class="bubble" style="--x:89%;--y:88%;--s:10px"></i></div><div class="space-decor"></div></div></div>
+  <aside class="rail">
+    <div class="logo" aria-hidden="true">F.</div>
+    <nav class="nav" id="app-nav" aria-label="주 메뉴"></nav>
+  </aside>
+  <main class="main" id="main">
+    <div class="vertical-note" aria-hidden="true">기록의 수면 아래</div>
+    <div class="screens" id="screens">
+      <section class="screen screen-home" id="screen-home"></section>
+      <section class="screen screen-list" id="screen-list"></section>
+      <section class="screen screen-edit" id="screen-edit"></section>
+      <section class="screen screen-settings" id="screen-settings"></section>
+    </div>
   </main>
-  <footer class="page-footer"><span>FIELDNOTES / PERSONAL CREATIVE WORKSPACE</span><span>[ <span class="theme-name"></span> ] &nbsp; ● &nbsp; <span id="footer-store">LOCAL INDEX</span></span></footer>
   <nav class="mobile-nav" id="mobile-nav" aria-label="모바일 메뉴"></nav>
   <div id="modal-root"></div>
 </div>
+<input type="file" id="wall-file" accept="image/*" class="sr-only" tabindex="-1">
 <script src="vendor/jszip.min.js"></script>
 <script src="js/md.js"></script>
 <script src="js/storage.js"></script>

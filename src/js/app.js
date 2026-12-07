@@ -17,7 +17,7 @@
 
   const state = {
     view: 'home', worldId: null, filter: 'all', tag: '', q: '', sort: 'updated', recordId: null, preview: false,
-    settings: { theme: 'deep', perWorld: true, dataDir: '', lastBackup: '' }, note: '',
+    settings: { theme: 'deep', perWorld: true, dataDir: '', lastBackup: '', panel: 'glass', wallpaper: '' }, note: '',
   };
   let S = null, settingsIO = null, saveTimer = null, dirty = false, restoring = false;
 
@@ -159,72 +159,125 @@
     try { await go(s.v, { worldId: s.w, recordId: s.r }); } finally { restoring = false; }
   });
 
+  // ---------- 아이콘 ----------
+  const IC = {
+    home: '<path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    edit: '<path d="m13 5 6 6M4 20l5-1L21 7l-5-5L4 14z"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="m10 2-1 3-3 1-3-1-2 4 3 2v3l-2 2 2 4 3-1 3 1 1 2h4l1-3 3-1 2 1 2-4-3-2v-3l2-2-2-4-3 1-3-1-1-2z" transform="translate(1 1) scale(.92)"/>',
+    book: '<path d="M12 5v15M3 4h4a5 5 0 0 1 5 2 5 5 0 0 1 5-2h4v15h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+    spark: '<path d="M12 2c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10C8 11 11 8 12 2z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    ur: '<path d="M6 18 18 6M7 6h11v11"/>',
+    right: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+    dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    link: '<path d="m10 14 4-4m-7 7-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m4 0 2-2a4 4 0 0 1 6 6l-5 5a4 4 0 0 1-6 0" transform="translate(2 0) scale(.85)"/>',
+    search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
+    down: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
+    up: '<path d="M12 16V4m-5 5 5-5 5 5M4 17v4h16v-4"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  };
+  const ic = (n) => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+  const COLORS = ['mint', 'violet', 'blue', 'amber'];
+  const TYPE_ICON = { world: 'book', character: 'user', idea: 'spark' };
+  const TYPE_COLOR = { world: 'mint', character: 'violet', idea: 'amber' };
+  const WEEKDAY = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+  const MONTH = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  function applyAppearance() {
+    shell.dataset.panel = state.settings.panel === 'solid' ? 'solid' : 'glass';
+    if (state.settings.wallpaper) shell.style.setProperty('--photo', `url("${state.settings.wallpaper}")`);
+    else shell.style.removeProperty('--photo');
+  }
   function render() {
     shell.dataset.view = state.view;
     shell.dataset.theme = effectiveTheme();
-    const nav = [['home', '01', '홈'], ['list', '02', '기록 보관소']];
-    if (state.view === 'edit' && rec()) nav.push(['edit', '03', '편집']);
-    nav.push(['settings', '04', '설정']);
-    $('#app-nav').innerHTML = nav.map(([k, n, l]) => `<button type="button" class="nav-item${k === state.view ? ' is-active' : ''}" data-nav="${k}"><span>${n}</span> ${l}</button>`).join('');
-    const mob = [['home', '⌂', '홈'], ['list', '▤', '보관소'], ['new', '＋', '새 기록'], ['settings', '⚙', '설정']];
-    $('#mobile-nav').innerHTML = mob.map(([k, i, l]) => `<button type="button" class="nav-item${k === state.view || (k === 'list' && state.view === 'edit') ? ' is-active' : ''}" ${k === 'new' ? 'data-action="new-record"' : `data-nav="${k}"`}><b>${i}</b>${l}</button>`).join('');
-    $('#footer-store').textContent = S && S.backend.kind === 'tauri' ? 'LOCAL FILES' : 'BROWSER PREVIEW';
+    applyAppearance();
+    const nav = [['home', 'home', '홈'], ['list', 'grid', '기록']];
+    if (state.view === 'edit' && rec()) nav.push(['edit', 'edit', '편집']);
+    nav.push(['settings', 'gear', '설정']);
+    $('#app-nav').innerHTML = nav.map(([k, i, l]) => `<button type="button" class="nav-item${k === state.view ? ' is-active' : ''}" data-nav="${k}" aria-label="${l}">${ic(i)}<span>${l}</span></button>`).join('');
+    const mob = [['home', 'home', '홈'], ['list', 'grid', '기록'], ['new', 'plus', '새 기록'], ['settings', 'gear', '설정']];
+    $('#mobile-nav').innerHTML = mob.map(([k, i, l]) => `<button type="button" class="nav-item${k === state.view || (k === 'list' && state.view === 'edit') ? ' is-active' : ''}" ${k === 'new' ? 'data-action="new-record"' : `data-nav="${k}"`}>${ic(i)}<span>${l}</span></button>`).join('');
     ({ home: renderHome, list: renderList, edit: renderEdit, settings: renderSettings })[state.view]();
   }
 
   // ---------- 홈 ----------
-  const BUBBLES = '<i style="--s:31px;--x:15%;--y:66%"></i><i style="--s:12px;--x:29%;--y:51%"></i><i style="--s:53px;--x:69%;--y:40%"></i><i style="--s:17px;--x:77%;--y:18%"></i><i style="--s:7px;--x:61%;--y:25%"></i><i style="--s:24px;--x:48%;--y:79%"></i><i style="--s:9px;--x:87%;--y:71%"></i>';
-  const ORBITAL = '<svg viewBox="0 0 340 240" fill="none" stroke="currentColor" stroke-width=".7"><circle cx="182" cy="112" r="82" stroke-dasharray="3 6"/><circle cx="182" cy="112" r="62"/><ellipse cx="182" cy="112" rx="130" ry="37" transform="rotate(-27 182 112)"/><path d="M182 12v28m0 144v28M82 112h28m144 0h28M176 112h12m-6-6v12M23 40h67l37 38M245 167l45 38h33"/><circle cx="127" cy="78" r="3" fill="currentColor"/><circle cx="245" cy="167" r="3" fill="currentColor"/><text x="22" y="33" font-size="9" fill="currentColor" stroke="none" font-family="monospace">REF / 024</text><text x="259" y="218" font-size="9" fill="currentColor" stroke="none" font-family="monospace">SECTOR 09</text></svg>';
   function renderHome() {
-    const ws = S.worlds;
+    const ws = S.worlds, all = S.records;
+    const nChar = all.filter((r) => r.type === 'character').length;
+    const linked = all.filter((r) => r.links && r.links.length).length;
+    const pct = all.length ? Math.round((linked / all.length) * 100) : 0;
+    const latest = [...all].sort((a, b) => b.updated.localeCompare(a.updated))[0];
+    const lastW = (state.settings.lastWorld && S.world(state.settings.lastWorld)) || ws[0];
+    const now = new Date();
+    const when = (iso) => { const d = new Date(iso); const same = d.toDateString() === now.toDateString(); return `${same ? '오늘' : fmtMD(iso)} ${fmtHM(d)}`; };
+    const focusAttr = latest ? `data-action="open-record" data-id="${esc(latest.id)}"` : ws.length ? 'data-action="new-record"' : 'data-action="new-world"';
+    const focus = `<button type="button" class="panel widget focus-widget" ${focusAttr}><div class="widget-head"><span class="eyebrow">CONTINUE WRITING</span>${ic('ur')}</div>
+      <div class="focus-title"><span class="tag">${latest ? '최근 작업' : '시작하기'}</span><h2>${latest ? esc(latest.title) : ws.length ? '첫 기록을<br>써 볼까요?' : '첫 세계관을<br>만들어 볼까요?'}</h2><p>${latest ? '마지막 수정 · ' + when(latest.updated) : '아직 이야기가 비어 있어요'}</p></div>
+      <div class="focus-bottom"><span class="small">${latest ? '이어서 작성하기' : ws.length ? '새 기록 만들기' : '새 세계관 만들기'}</span>${ic('right')}</div></button>`;
+    const quick = `<div class="quick-widget"><span class="eyebrow">QUICK ACCESS</span>
+      <button type="button" class="panel quick-action" data-action="open-filter" data-f="all">${ic('book')}<span>세계관</span></button>
+      <button type="button" class="panel quick-action" data-action="open-filter" data-f="character">${ic('user')}<span>캐릭터</span></button>
+      <button type="button" class="panel quick-action" data-action="open-filter" data-f="idea">${ic('spark')}<span>아이디어</span></button>
+      <button type="button" class="panel quick-action" data-action="new-record">${ic('plus')}<span>빠른 메모</span></button>
+      <button type="button" class="panel quick-action" data-nav="settings">${ic('gear')}<span>환경 설정</span>${ic('right')}</button></div>`;
+    const recent = lastW ? `<div class="panel recent-widget" role="button" tabindex="0" data-action="open-world" data-id="${esc(lastW.id)}">${ic('clock')}<div><small>RECENTLY OPENED</small><h3>${esc(lastW.title)} · 세계관</h3></div><span class="go">${ic('right')}</span></div>` : '';
     const cards = ws.map((w, i) => {
       const c = S.counts(w.id);
       return `<div class="card world-card" role="button" tabindex="0" data-action="open-world" data-id="${esc(w.id)}">
-        <div class="card-top"><span>W.${String(i + 1).padStart(3, '0')} / ${w.status.toUpperCase()}</span><span class="corner-arrow">↗</span></div>
-        <h3>${esc(w.title)}</h3><p>${esc(w.desc || '아직 소개가 없어요')}</p>
-        <div class="tag-row">${w.tags.slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}${chip(w.theme)}</div>
-        <div class="card-footer"><span>기록 ${p2(c.all)} · 인물 ${p2(c.character)}</span><span>${fmtMD(w.updated)}</span></div></div>`;
+        <div class="world-symbol ${COLORS[i % 4]}"><span>${esc([...(w.title.trim() || '?')][0])}</span><small>${p2(i + 1)}</small></div>
+        <div class="world-info"><h3>${esc(w.title)}</h3><p>${esc(w.desc || '아직 소개가 없어요')}</p><div class="world-count"><span>인물 ${p2(c.character)}</span><span>기록 ${p2(c.all)}</span>${chip(w.theme) ? `<span>${esc(THEME_KO[w.theme])}</span>` : ''}</div></div><span class="go">${ic('ur')}</span></div>`;
     }).join('');
-    const empty = `<div class="empty"><strong>아직 세계관이 없어요</strong>첫 세계관을 만들면 그 안에 설정, 캐릭터, 아이디어를 차곡차곡 쌓을 수 있어요.<div class="row"><button type="button" class="button primary" data-action="new-world"><span class="plus">+</span> 새 세계관 만들기</button><button type="button" class="button" data-action="seed">예시 세계관 넣어 보기</button></div></div>`;
-    $('#screen-home').innerHTML = `<div class="hero"><div class="hero-meta"><span>FIELD RECORD / VOL. 01</span><span class="hero-sub"></span></div><div class="hero-word" aria-hidden="true"></div><div class="cloud-ruler" aria-hidden="true"></div><div class="bubbles" aria-hidden="true">${BUBBLES}</div><div class="orbital" aria-hidden="true">${ORBITAL}</div>
-      <div class="hero-content"><span class="eyebrow">[ THE WORLDS WE KEEP ]</span><h1>아직 쓰이지 않은<em>세계의 기록.</em></h1><p>흩어지는 상상을 붙잡아 두는 곳.<br>세계관, 인물, 그리고 모든 이야기의 시작을 기록하세요.</p><button type="button" class="button primary" data-action="new-world"><span class="plus">+</span> 새 세계관 만들기</button></div>
-      <div class="hero-index"><span class="theme-code"></span> &nbsp; ENVIRONMENT</div></div>
-      <div class="home-content"><div class="section-heading"><div><span class="eyebrow">01 / WORLD COLLECTION</span><h2>나의 세계관 <span class="mono">(${p2(ws.length)})</span></h2></div>${ws.length ? '<button type="button" class="text-link" data-nav="list">전체 기록 보기 ↗</button>' : ''}</div><div class="world-grid">${ws.length ? cards : empty}</div></div>`;
+    const empty = `<div class="empty"><strong>아직 세계관이 없어요</strong>첫 세계관을 만들면 그 안에 설정, 캐릭터, 아이디어를 차곡차곡 쌓을 수 있어요.<div class="row"><button type="button" class="button primary" data-action="new-world">${ic('plus')} 새 세계관 만들기</button><button type="button" class="button" data-action="seed">예시 세계관 넣어 보기</button></div></div>`;
+    $('#screen-home').innerHTML = `<div class="home-heading"><div><span class="eyebrow">PERSONAL CREATIVE DESK / 01</span><h1>My worlds.</h1><p>생각이 머무는 곳, 나만의 창작 데스크.</p></div><div class="home-date"><small>${WEEKDAY[now.getDay()]} / ${MONTH[now.getMonth()]}</small><b>${p2(now.getDate())}.${p2(now.getMonth() + 1)}</b><small>${now.getFullYear()}</small></div></div>
+      <div class="home-grid"><div class="widget-grid">
+        <div class="panel widget profile-widget"><div class="profile-line"><div class="profile-mark">F.</div><div><h3>나의 작업실</h3><p>Private archive</p></div></div><div class="stat-row"><div><b>${p2(ws.length)}</b><small>세계관</small></div><div><b>${p2(nChar)}</b><small>캐릭터</small></div><div><b>${p2(all.length)}</b><small>기록</small></div></div></div>
+        <div class="panel ring-widget"><span class="eyebrow">LINKED / 01</span><div class="ring" style="--p:${pct}"><div class="ring-inner"><b>${pct}%</b><small>연결 정리</small></div></div><small>${all.length ? `기록 ${linked}/${all.length}개 연결됨` : '기록이 쌓이면 보여요'}</small></div>
+        ${focus}${quick}${recent}</div>
+      <section class="world-section"><div class="section-heading"><div><small>YOUR COLLECTION / ${p2(ws.length)}</small><h2>나의 세계관</h2></div><button type="button" class="primary" data-action="new-world">${ic('plus')}새 세계관</button></div>
+        <div class="world-grid">${ws.length ? cards + `<button type="button" class="new-world" data-action="new-world">${ic('plus')}새로운 세계를 기록하기</button>` : empty}</div></section></div>
+      <div class="home-foot"><span>FIELDNOTES / PRIVATE ARCHIVE</span><span>${S.backend.kind === 'tauri' ? 'LOCAL FILES' : 'BROWSER PREVIEW'} · ${effectiveTheme().toUpperCase()}</span></div>`;
   }
 
   // ---------- 목록 ----------
   function sideItems(c) {
-    const it = (k, icon, label, n) => `<button type="button" class="${state.filter === k ? 'selected' : ''}" data-action="filter" data-f="${k}"><span><i class="nav-icon">${icon}</i>${label}</span><span>${p2(n)}</span></button>`;
-    return { index: it('all', '▤', '전체 기록', c.all) + it('world', '▧', '세계 설정', c.world) + it('character', '○', '캐릭터', c.character) + it('idea', '◇', '아이디어', c.idea), coll: it('fav', '☆', '즐겨찾기', c.fav) + it('recent', '◷', '최근 기록', Math.min(10, c.all)) };
+    const it = (k, icon, label, n) => `<button type="button" class="side-item${state.filter === k ? ' selected' : ''}" data-action="filter" data-f="${k}">${icon}<span class="label">${label}</span><b>${p2(n)}</b></button>`;
+    return {
+      lib: it('all', ic('grid'), '전체 기록', c.all) + it('world', ic('book'), '세계 설정', c.world) + it('character', ic('user'), '캐릭터', c.character) + it('idea', ic('spark'), '아이디어', c.idea),
+      coll: it('fav', ic('star'), '즐겨찾기', c.fav) + it('recent', ic('clock'), '최근 기록', Math.min(10, c.all)),
+    };
   }
+  const sideWorlds = () => `<div class="side-group side-worlds"><small>WORLDS</small>${S.worlds.map((w, i) => `<button type="button" class="side-item${w.id === state.worldId ? ' selected' : ''}" data-action="open-world" data-id="${esc(w.id)}"><i class="dot ${COLORS[i % 4]}"></i><span class="label">${esc(w.title)}</span></button>`).join('')}</div>`;
   function cardsHtml(w) {
     const rs = S.query(w.id, { filter: state.filter, tag: state.tag, q: state.q, sort: state.sort });
-    const cards = rs.map((r) => {
-      const mark = r.type === 'character' ? ' character' : r.type === 'idea' ? ' idea' : '';
-      return `<div class="card note-card" role="button" tabindex="0" data-action="open-record" data-id="${esc(r.id)}">
-        <div class="card-top"><span><i class="type-mark${mark}"></i>${TYPE_LABEL[r.type]} / ${p2(S.indexOf(r))}</span><button type="button" class="star${r.fav ? ' on' : ''}" data-action="toggle-fav" data-id="${esc(r.id)}" aria-label="즐겨찾기" aria-pressed="${r.fav}">${r.fav ? '★' : '☆'}</button></div>
+    const cards = rs.map((r) => `<div class="card record-card" role="button" tabindex="0" data-action="open-record" data-id="${esc(r.id)}">
+        <div class="record-top"><span class="record-icon ${TYPE_COLOR[r.type]}">${ic(TYPE_ICON[r.type])}</span><small>${TYPE_KO[r.type]}</small><span class="spacer"></span><button type="button" class="star${r.fav ? ' on' : ''}" data-action="toggle-fav" data-id="${esc(r.id)}" aria-label="즐겨찾기" aria-pressed="${r.fav}">${r.fav ? '★' : '☆'}</button></div>
         <h3>${esc(r.title)}</h3><p>${esc(plainSnippet(r.body, 70)) || '<span style="opacity:.6">내용 없음</span>'}</p>
-        <div class="tag-row">${r.tags.slice(0, 3).map((t) => `<span class="tag">#${esc(t)}</span>`).join('')}</div>
-        <div class="card-footer"><span>${fmtMD(r.updated)} 수정</span><span>↗ ${p2(r.links.length)}</span></div></div>`;
-    }).join('');
-    const none = !rs.length ? `<div class="empty"><strong>${state.q || state.tag ? '찾는 기록이 없어요' : '아직 기록이 없어요'}</strong>${state.q || state.tag ? '검색어나 태그를 바꿔 보세요.' : '새 기록을 만들어 이 세계관을 채워 보세요.'}</div>` : '';
+        <div class="record-bottom"><div class="tag-row">${r.tags.slice(0, 2).map((t) => `<span class="tag">#${esc(t)}</span>`).join('')}</div><small>${fmtMD(r.updated)}</small></div></div>`).join('');
+    const none = !rs.length ? `<div class="empty" style="grid-column:1/-1"><strong>${state.q || state.tag ? '찾는 기록이 없어요' : '아직 기록이 없어요'}</strong>${state.q || state.tag ? '검색어나 태그를 바꿔 보세요.' : '새 기록을 만들어 이 세계관을 채워 보세요.'}</div>` : '';
     return { html: cards + none + `<button type="button" class="new-card" data-action="new-record"><span><b>+</b>새 기록 만들기</span></button>`, n: rs.length };
   }
   function renderList() {
     const w = world(); if (!w) return;
     const c = S.counts(w.id), si = sideItems(c), tags = S.tagsOf(w.id).slice(0, 12);
     const { html, n } = cardsHtml(w);
-    $('#screen-list').innerHTML = `<div class="workspace"><aside class="sidebar">
-      <div><div class="eyebrow">WORKSPACE / ${p2(S.worlds.indexOf(w) + 1)}</div><button type="button" class="workspace-name" data-action="pick-world"><span>${esc(w.title)}</span><span>⌄</span></button></div>
-      <div><div class="eyebrow">INDEX</div><nav class="side-nav">${si.index}</nav></div>
-      <div><div class="eyebrow">COLLECTION</div><nav class="side-nav">${si.coll}</nav></div>
-      <div class="sidebar-bottom">[ STORAGE / LOCAL ]<br>FIELD INDEX — ${String(S.worlds.indexOf(w) + 1).padStart(3, '0')}</div></aside>
-      <div class="workspace-main"><div class="breadcrumb"><button type="button" data-nav="home">HOME</button><span>/</span><button type="button" data-action="pick-world">${esc(w.title)} ⌄</button><span>/</span><span>INDEX</span></div>
-      <div class="page-heading"><div><span class="eyebrow">02 / RECORD INDEX</span><h1>${FILTER_LABEL[state.filter]}</h1><p>${esc(w.desc || '세계관에 속한 모든 설정과 인물, 아이디어.')}</p></div><div class="editor-actions"><button type="button" class="button" data-action="world-menu" aria-label="세계관 메뉴">···</button><button type="button" class="button primary" data-action="new-record"><span class="plus">+</span> 새 기록</button></div></div>
-      <div class="search-bar"><label class="search-input"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" aria-label="기록 검색" placeholder="제목, 본문, 태그 검색  (#태그)" value="${esc(state.q)}" autocomplete="off"><span class="search-key">/</span></label><button type="button" class="button" data-action="sort">${SORT_LABEL[state.sort]} ⌄</button></div>
-      <div class="filter-bar"><span class="eyebrow">TAGS /</span><button type="button" class="tag${state.tag ? '' : ' active'}" data-action="tag" data-t="">전체</button>${tags.map((t) => `<button type="button" class="tag${state.tag === t ? ' active' : ''}" data-action="tag" data-t="${esc(t)}">#${esc(t)}</button>`).join('')}</div>
-      <div class="result-heading"><span id="result-count">${n}개의 기록</span><span class="mono"></span></div>
-      <div class="card-grid" id="cards">${html}</div></div></div>`;
+    const tot = Math.max(1, c.all);
+    $('#screen-list').innerHTML = `<div class="page-heading desktop-heading"><div><span class="eyebrow">LIBRARY / ${state.filter.toUpperCase()}</span><h1>${FILTER_LABEL[state.filter]}</h1><span class="heading-index">/ 02</span><p>${esc(w.title)} · 기록 ${c.all}개${w.desc ? ' · ' + esc(w.desc) : ''}</p></div><div class="heading-actions"><button type="button" class="button" data-action="world-menu" aria-label="세계관 메뉴">${ic('dots')}</button><button type="button" class="primary" data-action="new-record">${ic('plus')}새 기록</button></div></div>
+      <div class="workspace"><aside class="panel sidebar">
+        <div class="side-title"><small>WORKSPACE / ${p2(S.worlds.indexOf(w) + 1)}</small><button type="button" data-action="pick-world"><h3>${esc(w.title)}</h3><span>⌄</span></button></div>
+        <div class="side-group"><small>LIBRARY</small>${si.lib}</div>
+        <div class="side-group"><small>COLLECTION</small>${si.coll}</div>
+        ${sideWorlds()}
+        <div class="sidebar-summary"><span class="eyebrow">THIS WORLD</span><b>${c.all}<span> RECORDS</span></b><div class="mini-progress"><i style="flex:${c.world || 0}"></i><i style="flex:${c.character || 0}"></i><i style="flex:${c.idea || 0}"></i></div><small>기록이 모여 하나의 세계가 됩니다.</small></div>
+        <button type="button" class="primary side-new" data-action="new-record">${ic('plus')} 새 기록</button></aside>
+      <section class="workspace-main"><div class="panel library-controls"><div class="control-heading"><span class="eyebrow">FIND YOUR NOTES</span><small>${c.all} RECORDS</small></div>
+        <label class="search-row">${ic('search')}<input id="q" type="search" aria-label="기록 검색" placeholder="제목, 본문, 태그 검색  (#태그)" value="${esc(state.q)}" autocomplete="off"><small>/</small></label>
+        <div class="filter-bar"><button type="button" class="tag${state.tag ? '' : ' active'}" data-action="tag" data-t="">전체</button>${tags.map((t) => `<button type="button" class="tag${state.tag === t ? ' active' : ''}" data-action="tag" data-t="${esc(t)}">#${esc(t)}</button>`).join('')}</div></div>
+        <div class="widget-section-heading"><div><h2>나의 기록</h2><small id="result-count">${n}개의 기록</small></div><button type="button" class="panel sort-chip" data-action="sort">${SORT_LABEL[state.sort]} ▾</button></div>
+        <div class="card-grid" id="cards">${html}</div></section></div>`;
   }
   function refreshCards() {
     const w = world(); if (!w) return;
@@ -236,31 +289,29 @@
   function renderEdit() {
     const r = rec(), w = world(); if (!r || !w) return;
     const c = S.counts(w.id), si = sideItems(c);
-    const recent = S.query(w.id, { filter: 'recent' }).slice(0, 4);
-    if (!recent.some((x) => x.id === r.id)) recent.unshift(r);
     const links = r.links.map((id) => S.record(id)).filter(Boolean);
     const idx = p2(S.indexOf(r));
-    $('#screen-edit').innerHTML = `<div class="workspace"><aside class="sidebar">
-      <div><div class="eyebrow">WORKSPACE / ${p2(S.worlds.indexOf(w) + 1)}</div><button type="button" class="workspace-name" data-action="pick-world"><span>${esc(w.title)}</span><span>⌄</span></button></div>
-      <div><div class="eyebrow">INDEX</div><nav class="side-nav">${si.index}</nav></div>
-      <div><div class="eyebrow">RECENT RECORDS</div><nav class="side-nav">${recent.map((x) => `<button type="button" class="${x.id === r.id ? 'selected' : ''}" data-action="open-record" data-id="${esc(x.id)}"><span>${esc(x.title)}</span></button>`).join('')}</nav></div>
-      <div class="sidebar-bottom">[ EDITOR / LOCAL ]<br>RECORD — ${TYPE_LABEL[r.type][0]}.${idx}</div></aside>
-      <div class="workspace-main"><div class="breadcrumb"><button type="button" data-action="back-list">← ${FILTER_LABEL[state.filter]}</button><span>/</span><span>${TYPE_LABEL[r.type]} / ${TYPE_LABEL[r.type][0]}.${idx}</span></div>
-      <div class="page-heading"><div><span class="eyebrow">03 / RECORD EDITOR</span><h1>기록 편집</h1><div class="edit-status"><i class="status-dot"></i><span id="ed-status">${dirty ? '입력 중…' : '저장됨 ' + fmtHM(new Date(r.updated))}</span></div></div>
-        <div class="editor-actions"><button type="button" class="button" data-action="record-menu" aria-label="기록 메뉴">···</button><button type="button" class="button primary" data-action="save-now">저장</button></div></div>
-      <div class="editor-layout"><article class="editor-paper"><div class="editor-meta"><span class="eyebrow">[ ${TYPE_LABEL[r.type]} / ${TYPE_LABEL[r.type][0]}.${idx} ]</span>
+    const wt = w.theme === 'default' ? state.settings.theme : w.theme;
+    $('#screen-edit').innerHTML = `<div class="page-heading desktop-heading"><div><span class="eyebrow">EDITOR / ${TYPE_LABEL[r.type]} NOTE</span><h1>기록 편집</h1><span class="heading-index">/ 03</span><p>${esc(w.title)} / ${TYPE_KO[r.type]} / ${esc(r.title)}</p></div><div class="heading-actions"><button type="button" class="button" data-action="record-menu" aria-label="기록 메뉴">${ic('dots')}</button><button type="button" class="primary" data-action="save-now">저장하기</button></div></div>
+      <div class="workspace"><aside class="panel sidebar">
+        <div class="side-title"><small>WORKSPACE</small><button type="button" data-action="pick-world"><h3>${esc(w.title)}</h3><span>⌄</span></button></div>
+        <div class="side-group"><small>LIBRARY</small>${si.lib}</div>
+        ${sideWorlds()}
+        <button type="button" class="back-link" data-action="back-list">← ${FILTER_LABEL[state.filter]}로</button>
+        <button type="button" class="primary side-new" data-action="new-record">${ic('plus')} 새 기록</button></aside>
+      <section class="workspace-main"><div class="editor-layout"><article class="editor-paper"><div class="editor-meta"><small>${TYPE_LABEL[r.type]} · ${fmtYMD(r.created)}</small>
         <input class="editor-title" id="ed-title" aria-label="기록 제목" value="${esc(r.title)}" autocomplete="off" spellcheck="false">
         <div class="tag-row">${r.tags.map((t) => `<button type="button" class="tag" data-action="rm-tag" data-t="${esc(t)}" aria-label="태그 ${esc(t)} 삭제">#${esc(t)} ×</button>`).join('')}<button type="button" class="tag" data-action="add-tag">+ 태그</button></div>
         <div class="editor-submeta"><div class="type-seg" role="radiogroup" aria-label="기록 종류">${TYPES.map((t) => `<button type="button" role="radio" aria-checked="${t === r.type}" class="${t === r.type ? 'on' : ''}" data-action="set-type" data-t="${t}">${TYPE_KO[t]}</button>`).join('')}</div>
-          <button type="button" class="tag theme-chip t-${w.theme === 'default' ? state.settings.theme : w.theme}" data-action="pick-theme" title="이 세계관의 테마">THEME · ${(w.theme === 'default' ? state.settings.theme : w.theme).toUpperCase()}${w.theme === 'default' ? ' (기본)' : ''} ⌄</button>
-          <button type="button" class="star${r.fav ? ' on' : ''}" data-action="toggle-fav" data-id="${esc(r.id)}" aria-label="즐겨찾기" aria-pressed="${r.fav}">${r.fav ? '★' : '☆'}</button>
-          <span>생성 ${fmtYMD(r.created)}</span><span>최종 수정 ${fmtYMD(r.updated)}</span></div></div>
+          <button type="button" class="tag theme-chip" data-action="pick-theme" title="이 세계관의 테마">THEME · ${wt.toUpperCase()}${w.theme === 'default' ? ' (기본)' : ''} ⌄</button>
+          <button type="button" class="star${r.fav ? ' on' : ''}" data-action="toggle-fav" data-id="${esc(r.id)}" aria-label="즐겨찾기" aria-pressed="${r.fav}">${r.fav ? '★' : '☆'}</button></div></div>
         <div class="editor-toolbar" role="toolbar" aria-label="편집 도구">${FMT.map((f) => (f ? `<button type="button" data-action="fmt" data-k="${f[1]}" title="${f[2]}" aria-label="${f[2]}"${state.preview ? ' disabled' : ''}>${f[0]}</button>` : '<i class="toolbar-sep"></i>')).join('')}<span class="toolbar-gap"></span><button type="button" class="${state.preview ? 'on' : ''}" data-action="toggle-preview" style="padding:0 10px">${state.preview ? '✎ 편집' : '◐ 미리보기'}</button></div>
         <div class="editor-body">${state.preview ? `<div class="md-preview">${renderMd(r.body) || '<p style="color:var(--muted)">내용이 없어요.</p>'}</div>` : `<textarea id="ed-body" aria-label="기록 본문" spellcheck="false" placeholder="여기에 자유롭게 적어 보세요. (마크다운 사용 가능)">${esc(r.body)}</textarea>`}</div>
-        <div class="editor-bottom"><span>MARKDOWN / UTF-8 · <span id="ed-count">${r.body.length.toLocaleString()}</span>자</span><span>${esc((r._file || '').split('/').pop() ? '저장 위치: records/' : '')}</span></div></article>
-        <aside class="linked-panel"><span class="eyebrow">RELATIONS / ${p2(links.length)}</span><h2>연결된 기록</h2>
-          ${links.map((l) => `<div class="linked-wrap"><button type="button" class="linked-card" data-action="open-record" data-id="${esc(l.id)}"><span class="eyebrow">${TYPE_LABEL[l.type]} ↗</span><b>${esc(l.title)}</b><small>${esc(plainSnippet(l.body, 28)) || TYPE_KO[l.type]}</small></button><button type="button" class="unlink" data-action="unlink" data-id="${esc(l.id)}" aria-label="${esc(l.title)} 연결 해제" title="연결 해제">×</button></div>`).join('') || '<p style="color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 6px">아직 연결된 기록이 없어요. 관련 있는 설정이나 인물을 이어 두면 나중에 찾기 쉬워요.</p>'}
-          <button type="button" class="button" data-action="link">+ 기록 연결</button></aside></div></div></div>`;
+        <div class="editor-bottom"><span><i class="status-dot"></i><span id="ed-status">${dirty ? '입력 중…' : '저장됨 ' + fmtHM(new Date(r.updated))}</span></span><span>MARKDOWN · <span id="ed-count">${r.body.length.toLocaleString()}</span>자</span></div></article>
+        <div class="editor-widgets"><aside class="panel linked-panel"><div class="linked-heading"><b>연결된 기록</b>${ic('link')}</div>
+          ${links.map((l) => `<div class="linked-wrap"><button type="button" class="linked-card" data-action="open-record" data-id="${esc(l.id)}"><small>${TYPE_KO[l.type]} ↗</small><b>${esc(l.title)}</b></button><button type="button" class="unlink" data-action="unlink" data-id="${esc(l.id)}" aria-label="${esc(l.title)} 연결 해제" title="연결 해제">×</button></div>`).join('') || '<p>아직 연결된 기록이 없어요. 관련 있는 설정이나 인물을 이어 두면 나중에 찾기 쉬워요.</p>'}
+          <button type="button" class="button" data-action="link">+ 기록 연결</button></aside>
+        <aside class="panel note-info"><span class="eyebrow">NOTE DETAILS / ${idx}</span><h3>기록 정보</h3><div><small>소속 세계관</small><b>${esc(w.title)}</b></div><div><small>분류</small><b>${TYPE_KO[r.type]}</b></div><div><small>수정일</small><b>${fmtYMD(r.updated)}</b></div><div class="note-state"><i class="status-dot"></i> ${STATUS_KO[w.status] || '작성 중'}</div></aside></div></div></section></div>`;
   }
   function setStatus(t) { const e = $('#ed-status'); if (e) e.textContent = t; }
   function markDirty() { dirty = true; setStatus('입력 중…'); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 700); }
@@ -291,25 +342,31 @@
 
   // ---------- 설정 ----------
   function renderSettings() {
-    const cur = state.settings.theme, per = state.settings.perWorld !== false;
-    const opt = (t) => `<button type="button" class="theme-option${cur === t ? ' is-selected' : ''}" role="radio" aria-checked="${cur === t}" data-action="set-theme" data-t="${t}"><div class="theme-swatch swatch-${t}">${t.toUpperCase()} / 0${['sky', 'deep', 'space'].indexOf(t) + 1}</div><div class="option-title">${THEME_KO[t]} <i class="option-check"></i></div><div class="option-desc">${THEME_DESC[t]}</div></button>`;
+    const cur = state.settings.theme, per = state.settings.perWorld !== false, solid = state.settings.panel === 'solid', custom = !!state.settings.wallpaper;
+    const opt = (t) => `<button type="button" class="theme-option${cur === t ? ' is-selected' : ''}" role="radio" aria-checked="${cur === t}" data-action="set-theme" data-t="${t}"><div class="theme-swatch swatch-${t}">${t.toUpperCase()}.</div><div class="option-title">${THEME_KO[t]} <i class="option-check"></i></div><div class="option-desc">${THEME_DESC[t]}</div></button>`;
     const kind = S.backend.kind;
     const lb = state.settings.lastBackup ? `${fmtYMD(state.settings.lastBackup)} ${fmtHM(new Date(state.settings.lastBackup))}` : '아직 없음';
-    $('#screen-settings').innerHTML = `<div class="workspace"><aside class="sidebar"><div><div class="eyebrow">PREFERENCES</div><div class="workspace-name"><span>개인 작업 공간</span></div></div><div><div class="eyebrow">SETTINGS</div><nav class="side-nav"><button type="button" class="selected" data-action="goto-sec" data-sec="sec-appearance"><span>◐ &nbsp; 화면 및 테마</span></button><button type="button" data-action="goto-sec" data-sec="sec-data"><span>▤ &nbsp; 데이터 관리</span></button><button type="button" data-action="goto-sec" data-sec="sec-about"><span>ⓘ &nbsp; 앱 정보</span></button></nav></div><div></div><div class="sidebar-bottom">FIELDNOTES<br>VERSION 0.1.0</div></aside>
-      <div class="workspace-main"><div class="breadcrumb"><button type="button" data-nav="home">HOME</button><span>/</span><span>SETTINGS</span></div><div class="page-heading"><div><span class="eyebrow">04 / PREFERENCES</span><h1>설정</h1><p>나만의 기록 환경을 관리합니다.</p></div><span class="mono">[ LOCAL ]</span></div>
-      <section class="settings-panel" id="sec-appearance"><span class="eyebrow">01 / APPEARANCE</span><h2>기본 테마</h2><p>홈 화면과 테마를 지정하지 않은 세계관에 쓰이는 분위기예요. 기록의 구조는 그대로 유지됩니다.</p><div class="theme-grid" role="radiogroup" aria-label="기본 테마">${['sky', 'deep', 'space'].map(opt).join('')}</div></section>
-      <section class="settings-panel"><span class="eyebrow">01-B / PER-WORLD THEME</span><h2>세계관별 테마</h2><p>세계관마다 다른 분위기를 지정할 수 있어요. 세계관을 열면 지정한 테마로 바뀌고, 지정하지 않은 세계관은 기본 테마를 써요.</p>
-        <div class="setting-row"><div><strong>세계관별 테마 사용</strong><p>끄면 모든 세계관에 기본 테마를 써요</p></div><button type="button" class="button" role="switch" aria-checked="${per}" data-action="toggle-perworld">${per ? '켜짐' : '꺼짐'}</button></div>
-        ${S.worlds.map((w) => `<div class="setting-row"><div><strong>${esc(w.title)}</strong><p>현재 지정: ${w.theme === 'default' ? '기본 테마 사용' : THEME_KO[w.theme]}</p></div><select class="select" data-world="${esc(w.id)}" aria-label="${esc(w.title)} 테마">${themeItems.map(([v, l]) => `<option value="${v}"${w.theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`).join('') || '<div class="setting-row"><p>아직 세계관이 없어요.</p></div>'}</section>
-      <section class="settings-panel" id="sec-data"><span class="eyebrow">02 / DATA MANAGEMENT</span><h2>저장 위치와 백업</h2><p>기록은 세계관마다, 기록마다 .md 파일로 저장돼요. 메모장으로도 열어 볼 수 있어요.</p>
+    $('#screen-settings').innerHTML = `<div class="page-heading desktop-heading"><div><span class="eyebrow">PREFERENCES / PERSONALIZE</span><h1>환경 설정</h1><span class="heading-index">/ 04</span><p>나만의 작업 공간을 꾸며보세요.</p></div></div>
+      <div class="settings-wrap">
+      <section class="panel settings-panel settings-theme"><h2>기본 테마</h2><p>같은 작업 공간, 다른 분위기. 세계관마다 따로 정하지 않았다면 이 테마를 써요.</p><div class="theme-grid" role="radiogroup" aria-label="기본 테마">${['sky', 'deep', 'space'].map(opt).join('')}</div></section>
+      <section class="panel settings-panel settings-display"><h2>작업 화면</h2><p>모든 화면의 배경과 위젯 스타일을 설정합니다.</p>
+        <div class="setting-row"><div><strong>패널 스타일</strong><p>위젯을 배경이 비치는 유리처럼(반투명) 또는 꽉 찬 색(불투명)으로 보여요. 팝업과 글쓰기 창은 항상 불투명해요.</p></div><div class="btn-group"><button type="button" class="button${solid ? ' is-on' : ''}" data-action="set-panel" data-p="solid" aria-pressed="${solid}">불투명</button><button type="button" class="button${solid ? '' : ' is-on'}" data-action="set-panel" data-p="glass" aria-pressed="${!solid}">반투명</button></div></div>
+        <div class="setting-row"><div><strong>배경 이미지</strong><p>${custom ? '내가 고른 이미지를 모든 테마에 써요.' : '테마별 기본 배경을 써요.'}</p></div><div class="btn-group"><button type="button" class="button" data-action="change-wall">이미지 변경</button>${custom ? '<button type="button" class="button" data-action="reset-wall">기본으로</button>' : ''}</div></div></section>
+      <section class="panel settings-panel settings-data"><h2>저장 위치와 백업</h2><p>기록은 세계관마다, 기록마다 .md 파일로 저장돼요. 메모장으로도 열어 볼 수 있어요.</p>
         <div class="path-box">${kind === 'tauri' ? esc(S.backend.root) : '브라우저 저장소 (앱으로 설치하면 파일로 저장돼요)'}</div>
         ${state.note ? `<div class="warn-box">${esc(state.note)}</div>` : ''}
         ${env.isAndroid ? '<div class="warn-box">안드로이드에서는 앱 전용 저장 공간에 저장돼요. <b>앱을 삭제하면 기록도 함께 지워지니</b> 정기적으로 백업해 두세요.</div>' : ''}
         ${env.canPickFolder ? `<div class="setting-row"><div><strong>저장 폴더 바꾸기</strong><p>다른 폴더(예: 클라우드 동기화 폴더)에 저장하고 싶을 때</p></div><button type="button" class="button" data-action="pick-folder">폴더 선택</button></div>` : ''}
-        <div class="setting-row"><div><strong>전체 데이터 백업</strong><p>모든 기록을 zip 파일 하나로 내보내기</p></div><button type="button" class="button" data-action="export">↓ 백업하기</button></div>
-        <div class="setting-row"><div><strong>백업 파일 불러오기</strong><p>같은 기록은 더 최근에 수정한 쪽이 남아요. 지워지는 기록은 없어요.</p></div><button type="button" class="button" data-action="import">↑ 불러오기</button><input type="file" id="import-file" accept=".zip,application/zip" class="sr-only" tabindex="-1"></div>
+        <div class="setting-row"><div><strong>전체 데이터 백업</strong><p>모든 기록을 zip 파일 하나로 내보내기</p></div><button type="button" class="button" data-action="export">${ic('down')}백업</button></div>
+        <div class="setting-row"><div><strong>백업 파일 불러오기</strong><p>같은 기록은 더 최근에 수정한 쪽이 남아요. 지워지는 기록은 없어요.</p></div><button type="button" class="button" data-action="import">${ic('up')}불러오기</button><input type="file" id="import-file" accept=".zip,application/zip" class="sr-only" tabindex="-1"></div>
         <div class="backup-info">LAST BACKUP / ${esc(lb)} · 삭제한 기록은 _trash 폴더에 남아 있어요${S.skipped.length ? ` · 읽지 못한 파일 ${S.skipped.length}개` : ''}</div></section>
-      <section class="settings-panel" id="sec-about"><span class="eyebrow">03 / ABOUT</span><h2>앱 정보</h2><p>세계관, 캐릭터, 아이디어를 .md 파일로 보관하는 개인용 노트예요.</p><div class="setting-row"><div><strong>FIELDNOTES <span id="app-ver">${APP_VERSION}</span></strong><p>${env.isTauri && !env.isAndroid ? '새 버전이 있으면 앱 안에서 바로 설치하고 다시 시작해요' : env.isAndroid ? '새 버전이 있으면 다운로드 페이지를 열어요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요' : '앱으로 설치하면 업데이트를 확인할 수 있어요'}</p></div>${env.isTauri ? '<button type="button" class="button" data-action="check-update">↻ 업데이트 확인</button>' : ''}</div><p>홈 배경 사진: Daniel Ramirez(하늘), Ivan Bandura(심해), Farzad Mohsenvand(우주) / Unsplash</p></section></div></div>`;
+      <section class="panel settings-panel settings-about" id="sec-about"><span class="eyebrow">YOUR CREATIVE DESK</span><div class="about-mark">F.</div><h2>FIELDNOTES <span id="app-ver" class="mono">${APP_VERSION}</span></h2><p>세계관, 캐릭터, 그리고 아직 쓰지 않은 이야기. .md 파일로 보관하는 개인용 노트예요.</p>
+        <div class="setting-row"><div><strong>업데이트</strong><p>${env.isTauri && !env.isAndroid ? '새 버전이 있으면 앱 안에서 바로 설치하고 다시 시작해요' : env.isAndroid ? '새 버전이 있으면 다운로드 페이지를 열어요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요' : '앱으로 설치하면 업데이트를 확인할 수 있어요'}</p></div>${env.isTauri ? '<button type="button" class="button" data-action="check-update">↻ 업데이트 확인</button>' : ''}</div>
+        <p class="credit">배경 사진: Daniel Ramirez(하늘), Ivan Bandura(심해), Farzad Mohsenvand(우주) / Unsplash</p>
+        <div class="about-footer"><span>FIELDNOTES / PRIVATE ARCHIVE</span><span>${APP_VERSION}</span></div></section>
+      <section class="panel settings-panel settings-worlds"><h2>세계관별 테마</h2><p>세계관마다 다른 분위기를 지정할 수 있어요. 세계관을 열면 지정한 테마로 바뀌고, 지정하지 않은 세계관은 기본 테마를 써요.</p>
+        <div class="setting-row"><div><strong>세계관별 테마 사용</strong><p>끄면 모든 세계관에 기본 테마를 써요</p></div><button type="button" class="button${per ? ' is-on' : ''}" role="switch" aria-checked="${per}" data-action="toggle-perworld">${per ? '켜짐' : '꺼짐'}</button></div>
+        ${S.worlds.map((w) => `<div class="setting-row"><div><strong>${esc(w.title)}</strong><p>현재 지정: ${w.theme === 'default' ? '기본 테마 사용' : THEME_KO[w.theme]}</p></div><select class="select" data-world="${esc(w.id)}" aria-label="${esc(w.title)} 테마">${themeItems.map(([v, l]) => `<option value="${v}"${w.theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`).join('') || '<div class="setting-row"><p>아직 세계관이 없어요.</p></div>'}</section></div>`;
   }
 
   // ---------- 동작 ----------
@@ -381,6 +438,14 @@
       render();
     } catch (e) { modal({ title: '불러오지 못했어요', lead: `백업 zip 파일이 맞는지 확인해 주세요.<br>${esc(e && e.message ? e.message : String(e))}`, actions: [{ label: '확인', primary: true }] }); }
   }
+  async function setWallpaper(file) {
+    const url = URL.createObjectURL(file), img = new Image();
+    await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('이미지를 읽지 못했어요')); img.src = url; });
+    const sc = Math.min(1, 1800 / img.width), c = document.createElement('canvas');
+    c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    state.settings.wallpaper = c.toDataURL('image/jpeg', 0.82); await saveSettings(); render(); toast('배경 이미지를 바꿨어요');
+  }
   async function pickFolder() {
     try {
       const T = window.__TAURI__;
@@ -429,12 +494,13 @@
     const t = e.target;
     if (t.matches('select[data-world]')) { const w = S.world(t.dataset.world); w.theme = t.value; await S.saveWorld(w); toast('테마를 지정했어요'); renderSettings(); }
     else if (t.id === 'import-file' && t.files[0]) { const f = t.files[0]; t.value = ''; await importBackup(f); }
+    else if (t.id === 'wall-file' && t.files[0]) { const f = t.files[0]; t.value = ''; try { await setWallpaper(f); } catch (err) { toast(err.message || '이미지를 바꾸지 못했어요'); } }
   });
   window.addEventListener('beforeunload', () => { if (dirty) saveNow(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) saveNow(); });
 
   const REPO = 'notmetho404/fieldnotes';
-  let APP_VERSION = '0.1.1';
+  let APP_VERSION = '0.1.2';
   const newer = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   async function checkUpdate() {
     const T = window.__TAURI__;
@@ -504,7 +570,10 @@
         else if (k === 'del' && (await confirmBox('기록을 삭제할까요?', `‘${esc(r.title)}’이 _trash 폴더로 옮겨져요.`, '삭제', true))) { dirty = false; await S.removeRecord(r); state.recordId = null; toast('휴지통으로 옮겼어요'); await go('list'); }
         break;
       }
-      case 'goto-sec': { const el = document.getElementById(d.sec); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.querySelectorAll('#screen-settings .side-nav button').forEach((b) => b.classList.toggle('selected', b.dataset.sec === d.sec)); break; }
+      case 'open-filter': await go('list', { filter: d.f }); break;
+      case 'set-panel': state.settings.panel = d.p; await saveSettings(); render(); break;
+      case 'change-wall': $('#wall-file').click(); break;
+      case 'reset-wall': state.settings.wallpaper = ''; await saveSettings(); render(); toast('기본 배경으로 되돌렸어요'); break;
       case 'check-update': await checkUpdate(); break;
       case 'set-theme': state.settings.theme = d.t; await saveSettings(); render(); break;
       case 'toggle-perworld': state.settings.perWorld = state.settings.perWorld === false; await saveSettings(); render(); break;
@@ -529,7 +598,7 @@
       render();
       if (state.note) toast('저장 폴더 문제가 있어요. 설정에서 확인해 주세요');
     } catch (e) {
-      $('#screen-home').innerHTML = `<div class="home-content"><div class="empty"><strong>앱을 시작하지 못했어요</strong>${esc(e.message || String(e))}</div></div>`;
+      $('#screen-home').innerHTML = `<div class="home-grid"><div class="empty"><strong>앱을 시작하지 못했어요</strong>${esc(e.message || String(e))}</div></div>`;
       console.error(e);
     }
   }
