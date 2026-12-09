@@ -301,6 +301,8 @@ button.tag:hover{border-color:var(--accent);color:var(--ink)}
 .modal h2{margin:4px 0 4px;font-size:18px;letter-spacing:-.04em}
 .modal .lead{margin:0 0 16px;color:var(--muted);line-height:1.7;font-size:12px}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+:root{--sab:env(safe-area-inset-bottom,0px)}
+html.android{--sab:max(env(safe-area-inset-bottom,0px),48px)}
 .field{display:block;margin:0 0 14px}
 .field>span{display:block;font:700 10px Manrope,sans-serif;letter-spacing:.08em;color:var(--muted);margin-bottom:7px}
 .input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 13px;outline:0}
@@ -339,7 +341,7 @@ button.tag:hover{border-color:var(--accent);color:var(--ink)}
   .rail{display:none}
   .wallpaper{background-position:var(--pos-m) center}
   .screen{padding:24px 17px 23px}
-  .mobile-nav{display:flex;justify-content:space-around;align-items:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(var(--panel-rgb),.9);backdrop-filter:blur(18px);border-top:1px solid var(--line);position:relative;z-index:2}
+  .mobile-nav{display:flex;justify-content:space-around;align-items:center;padding:8px 12px calc(8px + var(--sab));background:rgba(var(--panel-rgb),.9);backdrop-filter:blur(18px);border-top:1px solid var(--line);position:relative;z-index:2}
   .mobile-nav .nav-item{min-width:60px;width:auto;padding:8px 13px;border-radius:13px;font-size:10px;background:transparent;border:0;box-shadow:none;backdrop-filter:none}
   .mobile-nav .nav-item .icon{width:19px;height:19px}
   .toast{bottom:92px}
@@ -416,7 +418,10 @@ button.tag:hover{border-color:var(--accent);color:var(--ink)}
   .theme-grid{gap:7px}.theme-option{padding:5px}.theme-swatch{height:65px;font-size:15px;padding:7px}
   .option-title{font-size:10px}.option-desc{display:none}
   .modal-backdrop{align-items:end;padding:0}
-  .modal{width:100%;max-height:88dvh;border-radius:22px 22px 0 0;border-bottom:0}
+  .modal{width:100%;max-height:calc(100dvh - 56px);border-radius:22px 22px 0 0;border-bottom:0;padding-bottom:calc(18px + var(--sab));overscroll-behavior:contain;display:flex;flex-direction:column;overflow:hidden}
+  .modal-body{overflow:auto;min-height:0;flex:0 1 auto;padding-bottom:4px}
+  .modal-actions{flex:none;padding-top:10px}
+  .modal>*{flex:none}.modal>.modal-body{flex:0 1 auto}
 }
 .dot.mint{background:#8fd0a0}.dot.violet{background:#b99be0}.dot.blue{background:#7fb4ee}.dot.amber{background:#e8c070}
 .desktop-heading .eyebrow{display:block}

@@ -214,10 +214,10 @@
     const lastW = (state.settings.lastWorld && S.world(state.settings.lastWorld)) || ws[0];
     const now = new Date();
     const when = (iso) => { const d = new Date(iso); const same = d.toDateString() === now.toDateString(); return `${same ? '오늘' : fmtMD(iso)} ${fmtHM(d)}`; };
-    const focusAttr = latest ? `data-action="open-record" data-id="${esc(latest.id)}"` : ws.length ? 'data-action="new-record"' : 'data-action="new-world"';
+    const focusAttr = latest ? `data-action="open-record" data-id="${esc(latest.id)}"` : 'data-action="new-record"';
     const focus = `<button type="button" class="panel widget focus-widget" ${focusAttr}><div class="widget-head"><span class="eyebrow">CONTINUE WRITING</span>${ic('ur')}</div>
-      <div class="focus-title"><span class="tag">${latest ? '최근 작업' : '시작하기'}</span><h2>${latest ? esc(latest.title) : ws.length ? '첫 기록을<br>써 볼까요?' : '첫 세계관을<br>만들어 볼까요?'}</h2><p>${latest ? '마지막 수정 · ' + when(latest.updated) : '아직 이야기가 비어 있어요'}</p></div>
-      <div class="focus-bottom"><span class="small">${latest ? '이어서 작성하기' : ws.length ? '새 기록 만들기' : '새 세계관 만들기'}</span>${ic('right')}</div></button>`;
+      <div class="focus-title"><span class="tag">${latest ? '최근 작업' : '시작하기'}</span><h2>${latest ? esc(latest.title) : '첫 기록을<br>써 볼까요?'}</h2><p>${latest ? '마지막 수정 · ' + when(latest.updated) : '아직 이야기가 비어 있어요'}</p></div>
+      <div class="focus-bottom"><span class="small">${latest ? '이어서 작성하기' : '새 기록 만들기'}</span>${ic('right')}</div></button>`;
     const quick = `<div class="quick-widget"><span class="eyebrow">QUICK ACCESS</span>
       <button type="button" class="panel quick-action" data-action="open-filter" data-f="all">${ic('book')}<span>세계관</span></button>
       <button type="button" class="panel quick-action" data-action="open-filter" data-f="character">${ic('user')}<span>캐릭터</span></button>
@@ -231,7 +231,7 @@
         <div class="world-symbol ${COLORS[i % 4]}"><span>${esc([...(w.title.trim() || '?')][0])}</span><small>${p2(i + 1)}</small></div>
         <div class="world-info"><h3>${esc(w.title)}</h3><p>${esc(w.desc || '아직 소개가 없어요')}</p><div class="world-count"><span>인물 ${p2(c.character)}</span><span>기록 ${p2(c.all)}</span>${chip(w.theme) ? `<span>${esc(THEME_KO[w.theme])}</span>` : ''}</div></div><span class="go">${ic('ur')}</span></div>`;
     }).join('');
-    const empty = `<div class="empty"><strong>아직 세계관이 없어요</strong>첫 세계관을 만들면 그 안에 설정, 캐릭터, 아이디어를 차곡차곡 쌓을 수 있어요.<div class="row"><button type="button" class="button primary" data-action="new-world">${ic('plus')} 새 세계관 만들기</button><button type="button" class="button" data-action="seed">예시 세계관 넣어 보기</button></div></div>`;
+    const empty = `<div class="empty"><strong>아직 기록이 없어요</strong>세계관 없이 바로 메모부터 써도 돼요. 기록이 늘면 세계관으로 묶을 수 있어요.<div class="row"><button type="button" class="button primary" data-action="new-record">${ic('plus')} 첫 메모 쓰기</button><button type="button" class="button" data-action="new-world">새 세계관</button><button type="button" class="button" data-action="seed">예시 세계관 넣어 보기</button></div></div>`;
     $('#screen-home').innerHTML = `<div class="home-heading"><div><span class="eyebrow">PERSONAL CREATIVE DESK / 01</span><h1>My worlds.</h1><p>생각이 머무는 곳, 나만의 창작 데스크.</p></div><div class="home-date"><small>${WEEKDAY[now.getDay()]} / ${MONTH[now.getMonth()]}</small><b>${p2(now.getDate())}.${p2(now.getMonth() + 1)}</b><small>${now.getFullYear()}</small></div></div>
       <div class="home-grid"><div class="widget-grid">
         <div class="panel widget profile-widget"><div class="profile-line"><div class="profile-mark">F.</div><div><h3>나의 작업실</h3><p>Private archive</p></div></div><div class="stat-row"><div><b>${p2(ws.length)}</b><small>세계관</small></div><div><b>${p2(nChar)}</b><small>캐릭터</small></div><div><b>${p2(all.length)}</b><small>기록</small></div></div></div>
@@ -383,9 +383,9 @@
     const w = await S.addWorld(f); toast('세계관을 만들었어요'); return w;
   }
   async function createRecord() {
-    if (!S.worlds.length) { const w = await createWorld(); if (!w) return; await go('list', { worldId: w.id }); }
-    if (!world()) { state.worldId = S.worlds[0].id; }
     const f = await recordForm(); if (!f) return;
+    if (!S.worlds.length) { const w0 = await S.addWorld({ title: '내 메모', desc: '세계관을 따로 만들지 않고 쓴 기록이 모이는 곳' }); state.worldId = w0.id; }
+    if (!world()) { state.worldId = (state.settings.lastWorld && S.world(state.settings.lastWorld) ? state.settings.lastWorld : S.worlds[0].id); }
     const r = await S.addRecord({ world: state.worldId, type: f.type, title: f.title });
     state.preview = false;
     await go('edit', { worldId: state.worldId, recordId: r.id });
@@ -500,7 +500,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) saveNow(); });
 
   const REPO = 'notmetho404/fieldnotes';
-  let APP_VERSION = '0.1.2';
+  let APP_VERSION = '0.1.3';
   const newer = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   async function checkUpdate() {
     const T = window.__TAURI__;
@@ -586,6 +586,7 @@
   // ---------- 시작 ----------
   async function boot() {
     try {
+      if (env.isAndroid) document.documentElement.classList.add('android');
       try { if (window.__TAURI__ && window.__TAURI__.app) APP_VERSION = await window.__TAURI__.app.getVersion(); } catch (e) {}
       settingsIO = await FN.storage.settingsIO();
       Object.assign(state.settings, await settingsIO.load());
