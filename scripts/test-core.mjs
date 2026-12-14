@@ -3,8 +3,8 @@ import { createRequire } from 'module';
 import vm from 'vm'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const ctx = { console, JSZip: require('jszip') }; ctx.globalThis = ctx; vm.createContext(ctx);
-for (const f of ['md.js', 'storage.js', 'store.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js', f), 'utf8'), ctx, { filename: f });
+const ctx = { console, JSZip: require('jszip'), crypto: require('crypto').webcrypto, TextEncoder, TextDecoder, atob, btoa }; ctx.globalThis = ctx; vm.createContext(ctx);
+for (const f of ['md.js', 'storage.js', 'store.js', 'sync.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js', f), 'utf8'), ctx, { filename: f });
 const FN = ctx.FN;
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL:', m); } };
@@ -79,5 +79,84 @@ const S4 = FN.store.create(FN.storage.memBackend(shim2, 'p:')); await S4.load();
 await S4.removeWorld(S4.worlds[0]); await S4.flush(); eq(S4.worlds.length, 2, 'world removed');
 // 텍스트 복사
 ok(S2.worldAsText(S2.world(w1.id)).includes('## 캐릭터'), 'world as text');
+
+// --- 기기 간 동기화 (가짜 GitHub로 두 기기 흉내) ---
+{
+  const nodeCrypto = require('crypto');
+  const gitSha = (t) => { const b = Buffer.from(t, 'utf8'); return nodeCrypto.createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${b.length}\0`), b])).digest('hex'); };
+  const gh = { blobs: new Map(), trees: new Map(), commits: new Map(), head: null, commitsMade: 0 };
+  const putBlob = (t) => { const sh = gitSha(t); gh.blobs.set(sh, t); return sh; };
+  const putTree = (m) => { const sh = nodeCrypto.createHash('sha1').update(JSON.stringify([...m].sort())).digest('hex'); gh.trees.set(sh, m); return sh; };
+  gh.commits.set('c0', { tree: putTree(new Map([['README.md', putBlob('# hi')]])), parents: [] }); gh.head = 'c0';
+  const res = (status, body) => ({ ok: status < 400, status, json: async () => body });
+  const fakeFetch = async (url, init = {}) => {
+    const u = url.replace('https://api.github.com/repos/me/notes', ''); const m = init.method || 'GET'; const body = init.body ? JSON.parse(init.body) : null;
+    if (!String(init.headers && init.headers.Authorization).includes('good-token')) return res(401, {});
+    let x;
+    if (m === 'GET' && u === '') return res(200, { private: true, default_branch: 'main' });
+    if (m === 'GET' && u === '/git/ref/heads/main') return res(200, { object: { sha: gh.head } });
+    if (m === 'GET' && (x = u.match(/^\/git\/commits\/(.+)$/))) return res(200, { tree: { sha: gh.commits.get(x[1]).tree } });
+    if (m === 'GET' && (x = u.match(/^\/git\/trees\/([^?]+)/))) return res(200, { truncated: false, tree: [...gh.trees.get(x[1])].map(([path, sha]) => ({ path, sha, type: 'blob' })) });
+    if (m === 'GET' && (x = u.match(/^\/git\/blobs\/(.+)$/))) return res(200, { content: Buffer.from(gh.blobs.get(x[1]), 'utf8').toString('base64'), encoding: 'base64' });
+    if (m === 'POST' && u === '/git/blobs') return res(201, { sha: putBlob(body.content) });
+    if (m === 'POST' && u === '/git/trees') { const t = new Map(gh.trees.get(body.base_tree)); for (const e of body.tree) { if (e.sha === null) t.delete(e.path); else t.set(e.path, e.sha); } return res(201, { sha: putTree(t) }); }
+    if (m === 'POST' && u === '/git/commits') { const sh = 'c' + (gh.commits.size); gh.commits.set(sh, { tree: body.tree, parents: body.parents }); return res(201, { sha: sh }); }
+    if (m === 'PATCH' && u === '/git/refs/heads/main') { if (!gh.commits.get(body.sha).parents.includes(gh.head)) return res(422, {}); gh.head = body.sha; gh.commitsMade++; return res(200, {}); }
+    return res(404, {});
+  };
+  const mk = () => { const mm = new Map(); const sh = { get length() { return mm.size; }, key: (i) => [...mm.keys()][i], getItem: (k) => (mm.has(k) ? mm.get(k) : null), setItem: (k, v) => mm.set(k, String(v)), removeItem: (k) => mm.delete(k) }; return FN.store.create(FN.storage.memBackend(sh, 'p:')); };
+  const cfg = { repo: 'me/notes', token: 'good-token', branch: 'main' };
+  const run = (st) => FN.sync.run(st, cfg, { fetch: fakeFetch });
+  const A = mk(), B = mk();
+  await A.load(); await B.load();
+  await A.seedSample(); await A.flush();
+
+  const r1 = await run(A);
+  eq([r1.pushed, gh.commitsMade], [9, 1], 'A 첫 동기화: 세계관3+기록6 한 번에 올림');
+  const r2 = await run(B);
+  eq([r2.added, B.worlds.length, B.records.length], [9, 3, 6], 'B 처음 받기');
+  const commitsBefore = gh.commitsMade;
+  const r3 = await run(B); await run(A);
+  eq([r3.pushed, r3.added, gh.commitsMade], [0, 0, commitsBefore], '바뀐 게 없으면 커밋하지 않음');
+
+  const rb = B.records[0]; rb.body += '\nB에서 추가'; rb.title = '제목 바뀜'; await B.saveRecord(rb); await B.flush();
+  await run(B);
+  const ra0 = A.record(rb.id); eq(ra0.title === rb.title, false, 'A는 아직 옛 제목');
+  const r4 = await run(A);
+  eq([r4.updated, A.record(rb.id).title, A.record(rb.id).body.includes('B에서 추가')], [1, '제목 바뀜', true], 'A가 B의 수정을 받음');
+
+  // 지우기 전파
+  const del = A.records[1]; await A.removeRecord(del); await A.flush();
+  await run(A);
+  ok(![...gh.trees.get(gh.commits.get(gh.head).tree).keys()].includes(`records/${del.id}.md`), '원격에서도 파일 삭제됨');
+  const r5 = await run(B);
+  eq([r5.removedHere, B.record(del.id)], [1, null], 'B에서도 지워짐');
+  ok([...mem.keys()].length >= 0, 'noop');
+  const r5b = await run(B);
+  eq([r5b.pushed, r5b.added], [0, 0], '지운 기록이 되살아나지 않음');
+
+  // 양쪽에서 동시에 수정 -> 더 최근 쪽이 남음
+  const idc = A.records[0].id;
+  const ca = A.record(idc); ca.body = '먼저 쓴 A'; await A.saveRecord(ca); await A.flush();
+  await new Promise((r) => setTimeout(r, 5));
+  const cb = B.record(idc); cb.body = '나중에 쓴 B'; await B.saveRecord(cb); await B.flush();
+  await run(A); await run(B); await run(A);
+  eq([A.record(idc).body.trim(), B.record(idc).body.trim()], ['나중에 쓴 B', '나중에 쓴 B'], '충돌은 최근 수정이 이김');
+
+  // 새 기록 + 세계관 삭제
+  const wX = await B.addWorld({ title: '새 세계' }); const rX = await B.addRecord({ world: wX.id, type: 'idea', title: '메모' }); await B.flush();
+  await run(B); await run(A);
+  eq([!!A.world(wX.id), !!A.record(rX.id)], [true, true], '새 세계관과 기록이 넘어감');
+  await A.removeWorld(A.world(wX.id)); await A.flush(); await run(A); await run(B);
+  eq([!!B.world(wX.id), !!B.record(rX.id)], [false, false], '세계관 삭제가 기록까지 넘어감');
+
+  // 오류 메시지
+  let msg = ''; try { await FN.sync.run(A, { ...cfg, token: 'bad' }, { fetch: fakeFetch }); } catch (e) { msg = e.message; }
+  ok(msg.includes('토큰'), '잘못된 토큰 안내: ' + msg);
+  msg = ''; try { await FN.sync.run(A, { ...cfg, repo: 'x' }, { fetch: fakeFetch }); } catch (e) { msg = e.message; }
+  ok(msg.includes('아이디/저장소'), '저장소 이름 형식 안내');
+  eq((await FN.sync.check(cfg, { fetch: fakeFetch })).private, true, '연결 확인');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

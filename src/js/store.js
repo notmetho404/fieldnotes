@@ -30,6 +30,7 @@
       worlds: [],
       records: [],
       skipped: [],
+      sync: { deleted: {}, last: '' },   // 동기화용: 지운 항목 표시와 마지막 동기화 시각 (_sync.json)
       _q: Promise.resolve(),
     };
 
@@ -90,8 +91,15 @@
         }
       }
       S.worlds.sort((a, b) => a.created.localeCompare(b.created));
+      try {
+        if (await backend.exists('_sync.json')) {
+          const j = JSON.parse(await backend.read('_sync.json'));
+          S.sync = { deleted: j && typeof j.deleted === 'object' && j.deleted ? j.deleted : {}, last: String((j && j.last) || '') };
+        }
+      } catch (e) { S.sync = { deleted: {}, last: '' }; }
       return S;
     };
+    S.saveSync = () => S.enqueue(() => backend.write('_sync.json', JSON.stringify(S.sync, null, 1)));
 
     // ---------- 쓰기 ----------
     function worldMeta(w) {
@@ -106,6 +114,7 @@
         await backend.write(rel, serialize(metaFn(item), item.body));
         if (item._file && item._file !== rel) { try { await backend.remove(item._file); } catch (e) {} }
         item._file = rel;
+        if (S.onWrite) S.onWrite();
       });
     }
     function toTrash(item) {
@@ -117,6 +126,7 @@
           await backend.write(`_trash/${Date.now().toString(36)}_${base}`, text);
           await backend.remove(item._file);
         } catch (e) {}
+        if (S.onWrite) S.onWrite();
       });
     }
 
@@ -135,8 +145,10 @@
       const rs = S.recordsOf(w.id);
       S.worlds = S.worlds.filter((x) => x.id !== w.id);
       S.records = S.records.filter((r) => r.world !== w.id);
+      const t = now(); for (const r of rs) S.sync.deleted[r.id] = t; S.sync.deleted[w.id] = t;
       for (const r of rs) await toTrash(r);
       await toTrash(w);
+      await S.saveSync();
     };
 
     S.addRecord = function (o) {
@@ -148,9 +160,11 @@
     S.saveRecord = function (r) { r.updated = now(); return persist(r, 'records', recordMeta); };
     S.removeRecord = async function (r) {
       S.records = S.records.filter((x) => x.id !== r.id);
+      S.sync.deleted[r.id] = now();
       // 다른 기록의 연결에서도 제거
       for (const o of S.records) if (o.links.includes(r.id)) { o.links = o.links.filter((i) => i !== r.id); await S.saveRecord(o); }
       await toTrash(r);
+      await S.saveSync();
     };
     S.link = async function (a, b) {
       if (a.id === b.id) return;
@@ -214,6 +228,43 @@
         for (const r of g) out += `\n### ${r.title}\n${r.body.trim()}\n`;
       }
       return out;
+    };
+
+    // ---------- 기기 간 동기화용 도구 ----------
+    // 동기화 저장소에서의 파일 이름은 id로 고정(제목을 바꿔도 같은 파일)
+    S.syncItems = function () {
+      const out = [];
+      for (const w of S.worlds) out.push({ kind: 'world', id: w.id, path: `worlds/${w.id}.md`, text: serialize(worldMeta(w), w.body) });
+      for (const r of S.records) out.push({ kind: 'record', id: r.id, path: `records/${r.id}.md`, text: serialize(recordMeta(r), r.body) });
+      return out;
+    };
+    // 원격에서 받은 파일 하나를 합치기. 반환: added | updated | same | older | tombstoned | bad
+    S.mergeRemote = async function (kind, text) {
+      let parsed; try { parsed = parse(text); } catch (e) { return 'bad'; }
+      if (!parsed.meta.id) return 'bad';
+      const incoming = kind === 'world' ? toWorld(parsed.meta, parsed.body, '') : toRecord(parsed.meta, parsed.body, '');
+      const tomb = S.sync.deleted[incoming.id];
+      if (tomb) { if (tomb >= incoming.updated) return 'tombstoned'; delete S.sync.deleted[incoming.id]; }
+      const list = kind === 'world' ? S.worlds : S.records;
+      const cur = list.find((x) => x.id === incoming.id);
+      const pers = () => (kind === 'world' ? persist(incoming, 'worlds', worldMeta) : persist(incoming, 'records', recordMeta));
+      if (!cur) { list.push(incoming); await pers(); if (kind === 'world') S.worlds.sort((a, b) => a.created.localeCompare(b.created)); return 'added'; }
+      if (incoming.updated > cur.updated) { incoming._file = cur._file; list[list.indexOf(cur)] = incoming; await pers(); return 'updated'; }
+      return incoming.updated === cur.updated ? 'same' : 'older';
+    };
+    // 다른 기기에서 지운 항목을 이쪽에서도 지우기(이쪽에서 더 늦게 고쳤다면 남겨 둠). 지운 id 목록을 반환
+    S.applyRemoteDeletions = async function (del) {
+      const gone = [];
+      for (const [id, at] of Object.entries(del || {})) {
+        const cur = S.sync.deleted[id];
+        if (!cur || cur < at) S.sync.deleted[id] = at;
+        const w = S.world(id), r = S.record(id), it = w || r;
+        if (!it) continue;
+        if (it.updated > at) { delete S.sync.deleted[id]; continue; }
+        if (w) { S.worlds = S.worlds.filter((x) => x.id !== id); } else { S.records = S.records.filter((x) => x.id !== id); }
+        await toTrash(it); gone.push(id);
+      }
+      return gone;
     };
 
     // ---------- 백업(zip) ----------

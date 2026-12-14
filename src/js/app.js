@@ -17,7 +17,7 @@
 
   const state = {
     view: 'home', worldId: null, filter: 'all', tag: '', q: '', sort: 'updated', recordId: null, preview: false,
-    settings: { theme: 'deep', perWorld: true, dataDir: '', lastBackup: '', panel: 'glass', wallpaper: '' }, note: '',
+    settings: { theme: 'deep', perWorld: true, dataDir: '', lastBackup: '', panel: 'glass', wallpaper: '', sync: { repo: '', token: '', branch: 'main', auto: true } }, note: '',
   };
   let S = null, settingsIO = null, saveTimer = null, dirty = false, restoring = false;
 
@@ -342,6 +342,8 @@
 
   // ---------- 설정 ----------
   function renderSettings() {
+    const sy = syncCfgRaw(), connected = !!(sy.repo && sy.token), syncErr = !!syncState.err;
+    const syncMsg = syncState.busy ? '동기화 중…' : syncState.err ? syncState.err : connected ? (S.sync.last ? `LAST SYNC / ${fmtYMD(S.sync.last)} ${fmtHM(new Date(S.sync.last))}${syncState.note ? ' · ' + syncState.note : ''}` : '아직 동기화한 적이 없어요') : '아직 연결되지 않았어요';
     const cur = state.settings.theme, per = state.settings.perWorld !== false, solid = state.settings.panel === 'solid', custom = !!state.settings.wallpaper;
     const opt = (t) => `<button type="button" class="theme-option${cur === t ? ' is-selected' : ''}" role="radio" aria-checked="${cur === t}" data-action="set-theme" data-t="${t}"><div class="theme-swatch swatch-${t}">${t.toUpperCase()}.</div><div class="option-title">${THEME_KO[t]} <i class="option-check"></i></div><div class="option-desc">${THEME_DESC[t]}</div></button>`;
     const kind = S.backend.kind;
@@ -364,6 +366,22 @@
         <div class="setting-row"><div><strong>업데이트</strong><p>${env.isTauri && !env.isAndroid ? '새 버전이 있으면 앱 안에서 바로 설치하고 다시 시작해요' : env.isAndroid ? '새 버전이 있으면 다운로드 페이지를 열어요. 받은 파일을 눌러 설치하면 기록은 그대로 남아요' : '앱으로 설치하면 업데이트를 확인할 수 있어요'}</p></div>${env.isTauri ? '<button type="button" class="button" data-action="check-update">↻ 업데이트 확인</button>' : ''}</div>
         <p class="credit">배경 사진: Daniel Ramirez(하늘), Ivan Bandura(심해), Farzad Mohsenvand(우주) / Unsplash</p>
         <div class="about-footer"><span>FIELDNOTES / PRIVATE ARCHIVE</span><span>${APP_VERSION}</span></div></section>
+      <section class="panel settings-panel settings-sync" id="sec-sync"><h2>기기 간 동기화</h2><p>PC와 폰의 기록을 GitHub 비공개 저장소로 맞춰요. 같은 기록이 양쪽에서 달라졌으면 더 최근에 고친 쪽이 남고, 한쪽에서 지운 기록은 다른 쪽에서도 휴지통으로 가요.</p>
+        <div class="sync-grid">
+          <label class="field"><span>저장소 (아이디/저장소이름)</span><input class="input" id="sync-repo" value="${esc(sy.repo || '')}" placeholder="notmetho404/fieldnotes-data" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <label class="field"><span>토큰</span><input class="input" id="sync-token" type="password" value="" placeholder="${sy.token ? '저장돼 있어요 (바꾸려면 새로 입력)' : 'github_pat_…'}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <div class="sync-row"><button type="button" class="button primary" data-action="sync-save">${sy.token ? '저장하고 동기화' : '연결하고 동기화'}</button>${connected ? '<button type="button" class="button" data-action="sync-now">↻ 지금 동기화</button><button type="button" class="button danger" data-action="sync-off">연결 해제</button>' : ''}</div>
+        <div class="sync-status${syncErr ? ' err' : ''}" id="sync-status">${esc(syncMsg)}</div>
+        ${connected ? `<div class="setting-row"><div><strong>자동 동기화</strong><p>앱을 열 때, 다시 돌아올 때, 글을 저장한 뒤에 알아서 맞춰요</p></div><button type="button" class="button${sy.auto !== false ? ' is-on' : ''}" role="switch" aria-checked="${sy.auto !== false}" data-action="toggle-sync-auto">${sy.auto !== false ? '켜짐' : '꺼짐'}</button></div>` : ''}
+        <div class="warn-box">토큰은 이 기기 안(앱 설정 파일)에만 저장돼요. 기록 파일은 GitHub의 <b>비공개</b> 저장소에 .md로 올라가니, 저장소를 공개로 바꾸지 마세요.</div>
+        <details class="sync-help"><summary>처음 연결하는 방법</summary><ol>
+          <li>GitHub에서 새 저장소를 만들어요. 이름은 자유(예: <b>fieldnotes-data</b>), 공개 범위는 <b>Private</b>, <b>Add a README file</b>은 꼭 체크해요.</li>
+          <li>GitHub 오른쪽 위 프로필 → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>
+          <li><b>Repository access</b>는 <b>Only select repositories</b>로 방금 만든 저장소만 고르고, <b>Permissions → Repository permissions → Contents</b>를 <b>Read and write</b>로 해요.</li>
+          <li>만든 토큰(github_pat_로 시작)을 복사해 위 칸에 붙여 넣고 저장소 이름과 함께 <b>연결하고 동기화</b>를 눌러요.</li>
+          <li>다른 기기에서도 같은 저장소 이름과 토큰을 넣으면 기록이 내려와요. 토큰은 기기마다 같은 걸 써도 돼요.</li>
+        </ol></details></section>
       <section class="panel settings-panel settings-worlds"><h2>세계관별 테마</h2><p>세계관마다 다른 분위기를 지정할 수 있어요. 세계관을 열면 지정한 테마로 바뀌고, 지정하지 않은 세계관은 기본 테마를 써요.</p>
         <div class="setting-row"><div><strong>세계관별 테마 사용</strong><p>끄면 모든 세계관에 기본 테마를 써요</p></div><button type="button" class="button${per ? ' is-on' : ''}" role="switch" aria-checked="${per}" data-action="toggle-perworld">${per ? '켜짐' : '꺼짐'}</button></div>
         ${S.worlds.map((w) => `<div class="setting-row"><div><strong>${esc(w.title)}</strong><p>현재 지정: ${w.theme === 'default' ? '기본 테마 사용' : THEME_KO[w.theme]}</p></div><select class="select" data-world="${esc(w.id)}" aria-label="${esc(w.title)} 테마">${themeItems.map(([v, l]) => `<option value="${v}"${w.theme === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`).join('') || '<div class="setting-row"><p>아직 세계관이 없어요.</p></div>'}</section></div>`;
@@ -497,10 +515,71 @@
     else if (t.id === 'wall-file' && t.files[0]) { const f = t.files[0]; t.value = ''; try { await setWallpaper(f); } catch (err) { toast(err.message || '이미지를 바꾸지 못했어요'); } }
   });
   window.addEventListener('beforeunload', () => { if (dirty) saveNow(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) saveNow(); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) { if (dirty) await saveNow(); const c = syncCfg(); if (c && c.auto !== false) runSync(false); }
+    else { const c = syncCfg(); if (c && c.auto !== false && Date.now() - lastAutoSync > 45000) runSync(false); }
+  });
+
+
+  // ---------- 기기 간 동기화 ----------
+  const syncState = { busy: false, err: '', note: '' };
+  let syncTimer = null, lastAutoSync = 0, errToasted = false;
+  const syncCfgRaw = () => Object.assign({ repo: '', token: '', branch: 'main', auto: true }, state.settings.sync || {});
+  const syncCfg = () => { const c = syncCfgRaw(); return c.repo && c.token ? c : null; };
+  function scheduleSync() {
+    const c = syncCfg(); if (!c || c.auto === false || syncState.busy) return;
+    clearTimeout(syncTimer); syncTimer = setTimeout(() => runSync(false), 20000);
+  }
+  const refreshSettingsIfIdle = () => { const a = document.activeElement; if (state.view === 'settings' && !(a && a.matches && a.matches('#sync-repo,#sync-token'))) renderSettings(); };
+  async function runSync(manual) {
+    const c = syncCfg();
+    if (!c || !S) { if (manual) toast('먼저 동기화를 연결해 주세요'); return false; }
+    if (syncState.busy) return false;
+    clearTimeout(syncTimer);
+    syncState.busy = true; syncState.err = ''; lastAutoSync = Date.now();
+    refreshSettingsIfIdle();
+    try {
+      if (dirty) await saveNow();
+      const r = await FN.sync.run(S, c);
+      syncState.note = r.added + r.updated + r.removedHere + r.pushed + r.removedThere ? `받음 ${r.added + r.updated}·올림 ${r.pushed}` : '';
+      errToasted = false;
+      if (r.changed.length) {
+        if (state.view === 'edit') {
+          if (!S.record(state.recordId)) { toast('다른 기기에서 지운 기록이에요'); await go('home'); }
+          else if (r.changed.includes(state.recordId) && !dirty) render();
+        } else if (state.view === 'list' && state.worldId && !S.world(state.worldId)) { await go('home'); }
+        else render();
+      }
+      if (manual) toast(r.added + r.updated + r.removedHere + r.pushed + r.removedThere ? `동기화했어요 · 받음 ${r.added + r.updated + r.removedHere} · 올림 ${r.pushed + r.removedThere}` : '이미 모두 같아요');
+      else if (r.changed.length) toast(`다른 기기의 변경 ${r.changed.length}개를 받았어요`);
+      return true;
+    } catch (e) {
+      syncState.err = '동기화하지 못했어요: ' + (e.message || e);
+      if (manual || (!errToasted && !/인터넷/.test(e.message || ''))) { errToasted = true; toast(syncState.err); }
+      return false;
+    } finally {
+      syncState.busy = false;
+      refreshSettingsIfIdle();
+    }
+  }
+  async function saveSyncSettings() {
+    const repo = ($('#sync-repo') || {}).value || '', tokenIn = (($('#sync-token') || {}).value || '').trim();
+    const cur = syncCfgRaw();
+    const next = { repo: repo.trim(), token: tokenIn || cur.token, branch: cur.branch || 'main', auto: cur.auto !== false };
+    if (!next.token) { toast('토큰을 넣어 주세요'); return false; }
+    try {
+      toast('연결을 확인하는 중…');
+      const info = await FN.sync.check(next);
+      if (!info.private && !(await confirmBox('이 저장소는 공개예요', '공개 저장소에 올리면 누구나 내 기록을 볼 수 있어요. 비공개로 바꾼 뒤에 연결하는 걸 추천해요. 그래도 계속할까요?', '그래도 연결', true))) return false;
+      next.branch = info.branch || 'main';
+    } catch (e) { toast(e.message || '연결하지 못했어요'); return false; }
+    next.repo = next.repo.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+    state.settings.sync = next; await saveSettings();
+    return true;
+  }
 
   const REPO = 'notmetho404/fieldnotes';
-  let APP_VERSION = '0.1.3';
+  let APP_VERSION = '0.1.4';
   const newer = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   async function checkUpdate() {
     const T = window.__TAURI__;
@@ -574,6 +653,10 @@
       case 'set-panel': state.settings.panel = d.p; await saveSettings(); render(); break;
       case 'change-wall': $('#wall-file').click(); break;
       case 'reset-wall': state.settings.wallpaper = ''; await saveSettings(); render(); toast('기본 배경으로 되돌렸어요'); break;
+      case 'sync-save': if (await saveSyncSettings()) await runSync(true); break;
+      case 'sync-now': await runSync(true); break;
+      case 'sync-off': if (await confirmBox('연결을 해제할까요?', '이 기기에 저장된 토큰이 지워져요. 기록은 이 기기와 GitHub에 그대로 남아요.', '연결 해제')) { state.settings.sync = { repo: '', token: '', branch: 'main', auto: true }; syncState.err = ''; await saveSettings(); renderSettings(); toast('연결을 해제했어요'); } break;
+      case 'toggle-sync-auto': { const c = syncCfgRaw(); state.settings.sync = Object.assign(c, { auto: c.auto === false }); await saveSettings(); renderSettings(); break; }
       case 'check-update': await checkUpdate(); break;
       case 'set-theme': state.settings.theme = d.t; await saveSettings(); render(); break;
       case 'toggle-perworld': state.settings.perWorld = state.settings.perWorld === false; await saveSettings(); render(); break;
@@ -594,9 +677,12 @@
       try { opened = await FN.storage.open(state.settings); }
       catch (e) { opened = { backend: FN.storage.memBackend(), note: `파일 저장소를 열지 못해 임시 저장소를 쓰고 있어요(${e.message || e}). 이 상태로는 기록이 유지되지 않을 수 있어요.` }; }
       state.note = opened.note;
+      state.settings.sync = syncCfgRaw();
       S = FN.store.create(opened.backend); await S.load();
+      S.onWrite = scheduleSync;
       history.replaceState({ v: 'home', w: null, r: null }, '');
       render();
+      { const c = syncCfg(); if (c && c.auto !== false) runSync(false); }
       if (state.note) toast('저장 폴더 문제가 있어요. 설정에서 확인해 주세요');
     } catch (e) {
       $('#screen-home').innerHTML = `<div class="home-grid"><div class="empty"><strong>앱을 시작하지 못했어요</strong>${esc(e.message || String(e))}</div></div>`;
